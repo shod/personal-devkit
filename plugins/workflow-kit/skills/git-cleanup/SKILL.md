@@ -53,10 +53,12 @@ Check the last line of each agent report. If it is `CHORE_RESULT: failed <comman
 ## Arguments
 
 Parse `$ARGUMENTS`:
-- `yes` — pre-approval of **merged** deletions. The skill still shows the plan, but does not
-  ask the Step 4 question. It never covers unmerged branches, dirty worktrees or backup branches.
-- `--backups=<feature>` — also offer the backup branches of that feature (see
-  "Backup branches"). Without this argument the skill never lists or deletes backup branches.
+- `ask` — ask the Step 4 question before the deletion. Without `ask`, the skill shows the plan
+  and deletes the **merged** branches and the **proven-safe backup** branches (see "Auto-safe
+  backup branches") with no question. It never covers unmerged branches or dirty worktrees.
+- `yes` — old alias. It is now the default. Ignore it.
+- `--backups=<feature>` — also offer the other backup branches of that feature that are not
+  proven safe (see "Backup branches"). They still need a separate, explicit confirmation.
 
 ## The one rule that makes this safe
 
@@ -69,7 +71,8 @@ you can *report* merged-vs-unmerged in the plan instead of just having `-d` fail
 The classification uses only exit codes of exact git checks, never model reasoning
 about names or dates.
 
-Never use `git branch -D` (force) on your own initiative. Unmerged branches carry
+Never use `git branch -D` (force) on your own initiative. The only exception is a proven-safe
+backup branch (see "Auto-safe backup branches"). Unmerged branches carry
 commits that exist nowhere else — deleting them loses that work permanently.
 
 ## Workflow
@@ -136,7 +139,7 @@ also be standalone `worktree-agent-*` branches with no live worktree. Handle bot
 
 ### Step 4: Show the plan and wait for explicit approval (main session)
 
-Never delete before the user has seen the plan and said yes. Present it clearly —
+Never delete before the plan is shown. The plan is the report: print it first, then delete. Present it clearly —
 grouped, counted, and honest about what is being kept and why. For example:
 
 ```
@@ -158,10 +161,10 @@ WILL KEEP (not merged — deleting would lose commits):
 Proceed with removing the merged items? (yes / no)
 ```
 
-- Without `yes`: ask via the normal approval flow. If the user wants only a subset
+- Default (no `ask`): show the plan and continue to Step 5 without the question. The
+  approval covers only the WILL REMOVE list.
+- With `ask`: ask via the normal approval flow. If the user wants only a subset
   (e.g. "just the worktrees, leave the branches"), honor that.
-- With `yes`: show the plan and continue to Step 5 without the question. The approval
-  covers only the WILL REMOVE list.
 - If the plan is empty: say "Nothing to clean up." and stop.
 
 ### Small plan: run in the main session
@@ -181,7 +184,7 @@ If the plan is a small plan:
 6. Do not run `git worktree prune`. A small plan has no worktrees.
 
 All safety rules stay the same, with no exceptions:
-- Use only `git branch -d`. Never use `-D` or `--force`.
+- Use only `git branch -d`. Use `-D` only for proven-safe backup branches. Never use `--force`.
 - Use only the exact approved branch names. Never use a pattern.
 - Unmerged branches and backup branches still need a separate, explicit approval
   (see "Unmerged branches" and "Backup branches").
@@ -251,6 +254,20 @@ unmerged branch ("yes, delete task/T099, I don't need it"), you may run
 - Pass the exact names to `chore-runner`, one `git branch -D <name>` line per approved
   branch. Write in the prompt: "The user approved force-delete of exactly these branches."
 
+## Auto-safe backup branches (no question)
+
+A backup branch `backup/phase-<N>-<feature>` is **proven safe** when all of these are true:
+1. The branch `phase/<N>-<feature>` exists, and it is merged into the feature branch
+   (`git merge-base --is-ancestor` exit 0).
+2. This command exits 0 (the code is the same; only the review report and the task marks
+   differ, because `phase-runner` adds them after the backup):
+   `git diff --quiet backup/phase-<N>-<feature> phase/<N>-<feature> -- . ':(exclude)specs/*/reviews/*' ':(exclude)specs/*/tasks.md'`
+
+Add the check to the Steps 1–3 prompt (one more command per backup branch). List the proven-safe
+backups in the plan under `BACKUP BRANCHES (proven safe)`. Delete them in Step 5, after the phase
+branches, with `git branch -D <name>`. This is the only case where the skill uses `-D` without a
+separate question. If one condition fails, treat the branch as a normal backup branch (next section).
+
 ## Backup branches (`--backups=<feature>`)
 
 ### Backup branch names
@@ -277,7 +294,7 @@ before and after `<NNN>` must be `-`, `/`, or the start or end of the name.
 
 ### Plan and deletion rules
 
-Backup branches are **not** in the default families:
+Backup branches that are not proven safe are **not** in the default families:
 - The skill lists them only with `--backups=<feature>`.
 - `git branch -d` refuses them, because a squash rewrites history: the backup commits
   are not ancestors of the feature branch. So deletion needs `git branch -D`.
@@ -289,7 +306,7 @@ Backup branches are **not** in the default families:
 - If no branch matches, write `No backup branches for <feature>` and list the existing
   `backup/*` names, so the user can see the naming.
 - Delete the matching branches only after a separate, explicit confirmation that names them
-  (the same rule as the explicit-override path). The `yes` argument never covers them.
+  (the same rule as the explicit-override path). Neither `ask` nor the default covers them.
 - Pass the exact names to `chore-runner`, one `git branch -D <name>` line per approved branch.
 
 ## What this skill never touches

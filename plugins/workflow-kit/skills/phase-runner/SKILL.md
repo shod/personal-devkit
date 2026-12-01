@@ -780,6 +780,17 @@ Bash("curl -s -o /dev/null -d \"Phase {N} complete: {N_ok}/{N_total}\" https://n
 
 ---
 
+### Step 9: Auto-cleanup (last phase of the feature only)
+
+Run this step only when **every** phase of the active spec is `[x]` and `{current_branch}` is merged
+into `main` (or the project default branch). If not, skip it.
+
+1. Run `Skill: git-cleanup` with no arguments. It deletes merged `phase/*` and `task/*` branches and
+   proven-safe `backup/*` branches without a question, and prints the plan.
+2. Do not ask the user. Add the cleanup report to the final report.
+3. If `git-cleanup` finds unmerged branches, it keeps them. Write them in the report.
+
+
 ## Rules (NON-NEGOTIABLE)
 
 ### Never trust agent prose for pass/fail

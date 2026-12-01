@@ -4,6 +4,23 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0]
+
+### Changed
+
+- **`git-cleanup` deletes without a question by default.** It shows the plan and then deletes the
+  merged branches. The new `ask` argument brings back the Step 4 question. `yes` is an old alias
+  and is ignored.
+- **`git-cleanup` auto-safe backup branches.** A `backup/phase-<N>-<feature>` branch is deleted with
+  `git branch -D` when its phase branch is merged and the code is the same (`git diff --quiet`,
+  without the review report and `tasks.md`). Other backup branches still need `--backups=<feature>`
+  and a separate confirmation.
+
+### Added
+
+- **`phase-runner` Step 9: auto-cleanup.** After the last phase of a feature, when the feature branch
+  is merged into the default branch, it runs `git-cleanup` with no question and adds the report.
+
 ## [0.13.0]
 
 ### Added
