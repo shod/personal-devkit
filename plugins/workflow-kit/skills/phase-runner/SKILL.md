@@ -133,8 +133,8 @@ Do this once per run, before Step 1.5. The format is in the `project-setup` skil
 4. **Optional keys are missing** → do not stop. Print one line per key and continue:
    - no `checks` → `ℹ checks: legacy list (pint, phpstan, test — only the keys that exist). Configure: /project-setup`
    - the check list is empty (no `checks` and none of `pint`, `phpstan`, `test`) → `⚠ no checks configured — CHECKS will ask before the merge`
-   - no `review` → `ℹ review: defaults (mode=report, workflow-kit:review). Configure: /project-setup --review-only`
-   - no `review.rules` while `review.mode` is not `off` → `ℹ review: no stack rules — only the general checklist`
+   - no `review` → `ℹ review: defaults (mode=report, workflow-kit:review). Configure: /project-setup --section=review`
+   - no `review.rules` (or `[]`) while `review.mode` is not `off` → `ℹ review: no stack rules — only the general checklist. Configure: /project-setup --section=review`
 
 ### Step 1.5: Multi-phase loop
 

@@ -21,7 +21,7 @@ Framework-agnostic dev workflow skills + workflow agents.
 - **todo-plans** — todo-plan management
 - **squash-commits** — squash a branch into one commit vs a base; `--scope=phase` makes one commit per phase (used by phase-runner)
 - **git-cleanup** — remove merged `task/*`, `phase/*`, `worktree-*` branches and worktrees (plan first, never force; git commands run in `chore-runner`)
-- **project-setup** — create or update `.claude-project.json` (detects the stack, uses examples, adds only missing keys, writes after a yes)
+- **project-setup** — create or update `.claude-project.json` as a wizard by sections (paths → commands → checks → review → commit). Detects the stack and mise tasks, adds missing keys, finds problems in existing keys (check-only formatters, empty review rules, disabled review plugins), writes after a yes; each change of an existing key needs its own yes. `--section=<name>` runs one section, `--check` reports only
 - **hand-off** — save a session snapshot into `specs/<feature>/handoffs/` (active feature or by name)
 - spec-kit OVERLAY (yours, not upstream): **graphify-spec-context**,
   **sh-speckit-archive**, **sdd-archive**, **spec-prepare** (runs
