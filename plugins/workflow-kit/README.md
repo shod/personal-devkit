@@ -11,11 +11,11 @@ Framework-agnostic dev workflow skills + workflow agents.
 - **task-work** — implement one task from tasks.md
 - **task-runner-parallel** — run [P] tasks in isolated worktrees
 - **phase-runner** — orchestrate a whole phase, task by task (Opus orchestrator →
-  `task-coder` on Sonnet → `task-finisher` on Haiku) ⚠ see prereq
+  `task-coder` on Sonnet → `scripts/task-commit.sh`, no agent) ⚠ see prereq
 - **tiny-fix** — small change or bug fix in one command: writes a short plan
   (`specs/tiny/{YYMMDD}-{slug}/` with `spec.md`, `plan.md` and a one-phase `tasks.md`;
   `feature.json` does not change), asks to confirm, then runs
-  it with phase-runner (coder → finisher per task, one CHECKS, one REVIEW, one commit).
+  it with phase-runner (coder → commit script per task, one CHECKS, one REVIEW, one commit).
   Large work → `/spec-prepare`
 - **time-log** — record task execution time
 - **todo-plans** — todo-plan management
@@ -29,7 +29,7 @@ Framework-agnostic dev workflow skills + workflow agents.
 
 ## Agents (populated)
 - **task-coder** — implement one task, leave changes uncommitted (Sonnet; used by phase-runner)
-- **task-finisher** — commit one task + time log (Haiku; used by phase-runner)
+- **task-finisher** — DEPRECATED: phase-runner commits with `scripts/task-commit.sh` now
 - **chore-runner** — run routine commands (git housekeeping, checks, `graphify update .`, logs) and report raw results; never edits code, never asks the user (Haiku; used by git-cleanup)
 - **task-runner** — full single-task lifecycle (branch → implement → commit → merge)
 - **task-runner-parallel** — parallel [P]-task execution across worktrees (postponed; phase-runner does not call it)
@@ -61,6 +61,18 @@ Framework-agnostic dev workflow skills + workflow agents.
     `specs/<feature>/reviews/phase-<N>-<skill>.md` and into the phase commit.
     No `providers` key → only `workflow-kit:review`. An empty list `[]` → no review.
     A provider skill must be model-invocable, accept the diff base in its args, and not ask questions.
+
+- `commit` (optional) — settings for the task commit script `scripts/task-commit.sh`:
+  ```json
+  "commit": {
+    "scope_case": "lower",
+    "wrapper": "mise exec --",
+    "retry": { "on": "typos", "env": { "HK_JOBS": "32" } },
+    "trailer": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+  }
+  ```
+  All keys are optional. A project with its own commit script sets `commands.task_commit`;
+  the script must keep the same contract (options, exit codes, `COMMIT` / `TIME` lines).
 
 Phase branches are named **`{phase_branch_prefix}{N}-{feature-slug}`** (e.g.
 `phase/3-007-bookings-export-fields`), where the slug is the spec directory holding the

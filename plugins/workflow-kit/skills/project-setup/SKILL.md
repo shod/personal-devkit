@@ -92,6 +92,14 @@ app in `paths` (`backend`, `mobile`, …).
       `"commit": { "scope_case": "lower" }`.
    3. If there is no config or no such rule, do not add the `commit` key. The default is `"upper"`.
    4. Show the found rule in the summary: `Commit:     scope_case lower (commitlint scope-case)`.
+   5. If `mise.toml` or `.mise.toml` exists in the repo root, propose
+      `"commit": { "wrapper": "mise exec --" }`. The git hooks then find the mise tools.
+   6. If `hk.pkl` exists in the repo root, propose
+      `"commit": { "retry": { "on": "typos", "env": { "HK_JOBS": "32" } } }`.
+      Tell the user to check the `on` pattern: it must match the text of the hook error
+      that a retry fixes.
+   7. Merge the proposals of items 2, 5 and 6 into one `commit` object. Do not add
+      `trailer`. The user adds it when the project wants a trailer on every task commit.
 7. If the config exists, the proposal is only the **missing keys**.
    An existing config without `checks` gets a proposed `checks` list built from its own `commands` keys.
 8. With `--review-only`, the proposal is only the `review` section.
@@ -104,7 +112,7 @@ app in `paths` (`backend`, `mobile`, …).
    File:       .claude-project.json  (new | update: N keys to add)
    Add:        paths.phase_branch_prefix, commands.test:bg, checks, review
    Checks:     pint → phpstan:changed → test
-   Commit:     scope_case lower (commitlint scope-case)
+   Commit:     scope_case lower (commitlint scope-case), wrapper mise exec --, retry on typos (hk)
    Not found:  commands.phpstan (no phpstan.neon)
    ```
 2. Print the full JSON to add.

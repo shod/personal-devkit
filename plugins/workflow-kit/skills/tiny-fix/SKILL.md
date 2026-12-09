@@ -3,7 +3,7 @@ name: tiny-fix
 description: >-
   Lightweight Spec Kit flow for small changes and bug fixes. Writes a short fix plan
   (spec.md) and a one-phase tasks.md in specs/tiny/{YYMMDD}-{slug}/, shows the plan,
-  then runs it with phase-runner: one phase branch, task-coder → task-finisher for
+  then runs it with phase-runner: one phase branch, task-coder → commit script for
   each task, one CHECKS run, one REVIEW, one squash and one merge. Use when the user
   asks for a small fix, a bug fix, a UI tweak, a config change or a small refactor
   (1–5 files, up to 8 tasks), says "tiny fix", "tinyspec", "quick fix", "small task",
@@ -38,7 +38,7 @@ tiny-fix                                   [skill] opus
 ├─ commit the plan        docs(tiny): …
 └─ phase-runner "1 --tasks=… --squash-message=… --auto"
     ├─ task-git CREATE    → phase/1-{YYMMDD}-{slug}
-    ├─ for each task: task-coder (sonnet) → task-finisher (haiku)
+    ├─ for each task: task-coder (sonnet) → task-commit.sh (script)
     ├─ CHECKS (ONCE) → REVIEW (ONCE)
     └─ squash → merge --ff-only into the current branch
 ```
@@ -267,7 +267,7 @@ Do not add `research.md`, `data-model.md`, `contracts/` or `quickstart.md`.
      Tasks:
        T001 — {description}
        T002 — {description}
-     Run:      task-coder → task-finisher per task → CHECKS → REVIEW → squash → merge
+     Run:      task-coder → commit script per task → CHECKS → REVIEW → squash → merge
    ═══════════════════════════════════════════════════
    ```
 3. If `--plan-only` → **STOP** here. Print: "Plan written. Review it, then run
