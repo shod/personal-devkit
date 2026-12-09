@@ -166,7 +166,7 @@ Output:
 ## Phase mode workflow (SCOPE=phase)
 
 > **phase-runner does not use this agent now.** Since phase-runner 2.0 it starts
-> `task-coder` (code) and `task-finisher` (commit + time log) directly. This section stays
+> `task-coder` (code) directly and commits with `scripts/task-commit.sh`. This section stays
 > for `task-runner-parallel`, which is postponed and not called by phase-runner.
 
 Used when `phase-runner` orchestrates a whole phase on a single `{PHASE_BRANCH}` (e.g.

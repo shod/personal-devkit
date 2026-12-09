@@ -4,8 +4,8 @@ description: >-
   Phase orchestrator from tasks.md: runs every task of a phase on ONE phase
   branch, with ONE checks run, ONE review and ONE merge. All tasks — including
   [P]-marked ones — run SEQUENTIALLY on the phase branch. For each task it
-  starts the task-coder agent (Sonnet, writes the code) and then the
-  task-finisher agent (Haiku, commits and logs time). Parallel execution is
+  starts the task-coder agent (Sonnet, writes the code) and then commits it
+  with the scripts/task-commit.sh script (no agent). Parallel execution is
   not available now. Use /phase-runner 4 or /phase-runner "Phase 4" for full execution of all
   phase tasks. Accepts several phases (/phase-runner 4 5 6) — they run
   sequentially without a confirmation prompt. Indispensable when you need to
@@ -42,7 +42,7 @@ is done, whether to stop, whether to merge. It does not write code.
 |-----|------|-------|-----|
 | `phase-runner` | skill (main session) | **opus** | plan, verify raw output, decide, mark `[x]` |
 | `task-coder` | agent | **sonnet** | implement ONE task via `task-work`; leaves changes uncommitted |
-| `task-finisher` | agent | **haiku** | commit the task (`task-git` COMMIT) + `time-log` END |
+| `task-commit.sh` | script | — | commit the task + one time line (Step 7 item 6); `commands.task_commit` can replace it |
 | `task-git` | skill | haiku | phase branch CREATE / CHECKS / MERGE |
 | `squash-commits` | skill | haiku | one commit per phase |
 | review providers | `general-purpose` agents | provider default | phase review (Step 7.5 item 1.5) |
@@ -58,7 +58,7 @@ phase-runner                          [skill] opus
 │   ├─ START_TIME (Bash)
 │   ├─ Agent task-coder               [agent] sonnet → task-work --defer-checks
 │   ├─ guard + change check           (phase-runner itself)
-│   ├─ Agent task-finisher            [agent] haiku  → task-git COMMIT + time-log END
+│   ├─ task-commit.sh                 [script]       → git add + commit + TIME line
 │   └─ verify-task script             (phase-runner itself)
 ├─ task-git CHECKS                    [skill] haiku
 ├─ REVIEW providers (+ FIX rounds)    [agents]
@@ -211,7 +211,7 @@ order. Manual tasks (Step 4.5) are listed separately as `⊘ MANUAL`. Show:
   Phase Runner: Phase {N}   →   branch {PHASE_BRANCH}
 ═══════════════════════════════════════════════════
   Queue: {$PHASES joined}  (phase {i} of {total})     ← only when >1 phase
-  Mode: SEQUENTIAL   (code: task-coder/sonnet, commit: task-finisher/haiku)
+  Mode: SEQUENTIAL   (code: task-coder/sonnet, commit: task-commit script)
   Model: 1 phase branch → {pending} tasks → 1 CHECKS → 1 REVIEW → 1 merge
   Total tasks: {total}  |  Skipped (done): {done}
   To run: {pending}
@@ -227,10 +227,10 @@ order. Manual tasks (Step 4.5) are listed separately as `⊘ MANUAL`. Show:
 
   Execution order (tasks.md order, one task at a time):
     0. Create branch {PHASE_BRANCH}
-    1. {T009} — task-coder → task-finisher
-    2. {T010} — task-coder → task-finisher
-    3. {T011} — task-coder → task-finisher
-    4. {T012} — task-coder → task-finisher
+    1. {T009} — task-coder → commit script
+    2. {T010} — task-coder → commit script
+    3. {T011} — task-coder → commit script
+    4. {T012} — task-coder → commit script
     5. CHECKS: {check list, e.g. pint → phpstan → test} (ONCE)
     6. REVIEW: {review providers | off} (ONCE)
     7. Squash {PHASE_BRANCH} → 1 commit, merge → {current_branch} (--ff-only, ONCE)
@@ -305,6 +305,17 @@ Before starting any tasks:
    Steps 5.57 and 7. Check once that
    `{plugin_root}/scripts/verify-task.sh` exists; if it does not, note it and use the manual
    fallback described in Rules → "Verifying task completion" for the whole run.
+5. **Resolve the task commit command** once for the run (Step 7 item 6 uses it). Read
+   `.claude-project.json`:
+   - `commands.task_commit` exists → **`COMMIT_CMD`** = that command (a project override).
+   - Otherwise → `COMMIT_CMD` = `bash {plugin_root}/scripts/task-commit.sh`. Check that the file
+     exists. If it does not → **STOP**: "workflow-kit is too old: scripts/task-commit.sh is missing."
+   - Save **`COMMIT_OPTS`** from the `commit` section. Add each option only when its key exists:
+     `--wrapper='{commit.wrapper}'`, `--trailer='{commit.trailer}'`,
+     `--retry-on='{commit.retry.on}'`, and one `--retry-env='{KEY}={VALUE}'` for each pair in
+     `commit.retry.env`. Without a `commit` section, `COMMIT_OPTS` is empty.
+   - Save **`SCOPE_CASE`** = `commit.scope_case` (default `upper`, see `task-git` → "Commit
+     message rules").
 
 ### Step 5.55: Existing-branch check (`{N}-{FEATURE_SLUG}` is unique per feature)
 
@@ -407,7 +418,8 @@ For each task:
      - TASKS_PATH: {$TASKS_PATH}
      - All project commands (Docker, tests, linting, artisan make:*) are defined in {cwd}/.claude-project.json under "commands.*". Read that file first — do NOT write docker compose commands by hand.
      - Run: Skill task-work "{TASK_ID} --defer-checks --tasks={$TASKS_PATH}".
-     - GIT: do NOT commit, branch, merge, stash or reset. Leave all changes uncommitted. task-finisher commits them after phase-runner checks them.
+     - GIT: do NOT commit, branch, merge, stash or reset. Leave all changes uncommitted. phase-runner commits them after it checks them.
+     - COMMIT SUBJECT: in the report, add `commit_subject: {type}: {description}`. {type} is feat, fix, refactor, test, docs, chore, style or perf. {description} is imperative, lower case, max 50 characters, without the task ID.
      - CHECKS DEFERRED (--defer-checks): do NOT run the phase checks (formatters, linters, static analysis, the test suite). They run once for the whole phase at the phase CHECKS step.
      - GUARD (not deferred): if commands.test:guard exists in .claude-project.json, run it after implementing. Red → fix inside SCOPE and re-run; never weaken or skip a guard test; still red → STOP and report. Paste the raw guard `Tests:` summary line into your report.
      - Related files (SCOPE): {SCOPE list}. Touch ONLY these files. If something outside scope looks broken, note it and move on — do not fix it.
@@ -449,29 +461,29 @@ For each task:
       as unreliable (Rules, point 3). Baseline-red still applies: if the same guard test is
       already red on `{current_branch}`, report it as pre-existing instead of blaming this task.
 
-6. **Commit — start the `task-finisher` agent** (Haiku). It commits the changes and writes
-   the time log:
-   ```
-   Agent(
-     subagent_type: "task-finisher",
-     description: "Commit {TASK_ID}",
-     prompt: """
-     Finish task {TASK_ID}.
-
-     - TASK_ID: {TASK_ID}
-     - PHASE_NUM: {N}
-     - PHASE_BRANCH: {PHASE_BRANCH}
-     - FEATURE_BRANCH: {current_branch}
-     - START_TIME: {START_TIME}
-     - TASKS_PATH: {$TASKS_PATH}
-     - Working directory: {cwd}
-
-     Commit with task-git (phase scope, COMMIT, --auto), then run time-log END.
-     End your answer with the TASK_FINISHER_REPORT block.
-     """
-   )
-   ```
-   Read the full result body, not only the `<summary>` line.
+6. **Commit — run the commit script** (phase-runner itself, no agent). The script stages all
+   changes, commits them, and prints the time line. It costs no tokens.
+   1. Build **`SUBJECT`**:
+      - **TASK_SCOPE** = `{TASK_ID}` in `SCOPE_CASE` (Step 5.5 item 5).
+      - The coder report has `commit_subject: {type}: {description}` and `{type}` is one of
+        `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `style`, `perf` →
+        `SUBJECT` = `{type}({TASK_SCOPE}): {description}`.
+      - Otherwise → `SUBJECT` = `feat({TASK_SCOPE}): {task description from tasks.md}`, without
+        the task ID, the `[P]`/`[US*]` markers and the file paths.
+      - Do not cut the subject yourself. The script cuts it to 72 characters.
+   2. Run it in the foreground (Bash). Put every value in single quotes. In a value, replace
+      each `'` with `'\''`. Then `"`, `$` and backticks in the subject stay plain text.
+      ```
+      {COMMIT_CMD} --phase-branch='{PHASE_BRANCH}' --task='{TASK_ID}' --start='{START_TIME}' --subject='{SUBJECT}' {COMMIT_OPTS}
+      ```
+      A `commands.task_commit` override gets the same options. It must keep the same contract:
+      the exit codes and the `COMMIT` / `TIME` lines below.
+   3. Read the exit code. Do not decide from the text alone.
+      - **0** → save the `COMMIT <sha> <subject>` line and the `TIME …` line for the report.
+      - **1** → the task did not land (no changes, or a hook failed). Mark the task
+        `✗ INCOMPLETE (commit)`, print stderr as it is, and **STOP**. The changes stay staged.
+        Do not retry and do not change the hook settings.
+      - **2** (or any other code) → a bad call or the wrong branch. Print stderr and **STOP**.
 
 7. **Verify the task landed (phase-runner itself):**
    a. `git status --short` — no tracked uncommitted changes may remain (ignore
@@ -720,9 +732,9 @@ Print the task summary table:
 ═══════════════════════════════════════════════════
   Phase {N} complete   →   branch {PHASE_BRANCH}
 ═══════════════════════════════════════════════════
-  ✓ T025  — done        8m 12s   coder: 98 440 tok   finisher: 6 120 tok
+  ✓ T025  — done        8m 12s   coder: 98 440 tok   a1b2c3d   +42 -7
   ✓ T026  — skipped     (already [x])
-  ✓ T027  — done        5m 03s   coder: 71 300 tok   finisher: 5 870 tok   ⚠ out of SCOPE: tests/Helpers.php
+  ✓ T027  — done        5m 03s   coder: 71 300 tok   d4e5f6a   +18 -2   ⚠ out of SCOPE: tests/Helpers.php
   ⊘ T028  — MANUAL      (steps below)
   ✗ T029  — INCOMPLETE: no changes
   ───────────────────────────────────────────────
@@ -740,9 +752,9 @@ Print the task summary table:
 ```
 
 **How to populate each row:**
-- **timing** — from `START_TIME` to the end of the task-finisher run; format as `Xm Ys`. If the
-  finisher report has a `time:` line, use its duration.
-- **tokens** — parse `subagent_tokens` from each agent result's `<usage>` block (coder and finisher separately).
+- **timing** — the duration from the `TIME` line of the commit script (Step 7 item 6); format as `Xm Ys`.
+- **commit and lines** — the short SHA from the `COMMIT` line, `+ins -del` from the `TIME` line.
+- **tokens** — parse `subagent_tokens` from the coder result's `<usage>` block. The commit script uses no tokens.
 - **Phase checks line** — one entry per check key, reported **ONCE** for the whole phase (not per task), taken from the `task-git --phase-action=CHECKS` output at Step 7.5. Per-task rows no longer carry per-task check marks (checks were deferred).
 - **Phase review line** — from Step 7.5 item 1.5. Counts come from the `REVIEW_RESULT:` line of each report file. Providers without that line show only the report path. Show `off` when `review.mode = off`.
 - **Phase squash line** — the `squash-commits --scope=phase` output from Step 7.5 item 3.
@@ -767,12 +779,12 @@ Then print the orchestrator-level tools report:
     Grep:              {N} call(s)
     Edit:              {N} call(s)
     Bash:              {N} call(s)
-    Agent:             {N} call(s)   (task-coder: {n}, task-finisher: {n}, review: {n}, fix: {n})
+    Agent:             {N} call(s)   (task-coder: {n}, review: {n}, fix: {n})
     Skill:             {N} call(s)
     AskUserQuestion:   {N} call(s)
 
   Subagent tokens (from <usage> blocks):
-    {TASK_ID}:  coder {tokens}   finisher {tokens}
+    {TASK_ID}:  coder {tokens}
     review:     {tokens}
     ...
     Total:      {sum}
@@ -834,7 +846,7 @@ Step 7.5 (phase CHECKS and REVIEW), and the final report (Step 8). Concretely:
    result body of every subagent. If the body embeds raw command output, that raw output —
    not the agent's prose wrapped around it — is the source of truth.
 3. **A mismatch between an agent's prose and the raw output it embeds is a serious finding
-   on its own**, not just a fixed-and-move-on incident: if a `task-coder`/`task-finisher`
+   on its own**, not just a fixed-and-move-on incident: if a `task-coder`
    agent's self-reported status ever disagrees with the raw output in its own result, treat
    that agent's self-reporting as unreliable for the rest of the run — re-verify neighboring
    tasks it touched too (re-run "Verifying task completion" on them), don't just fix the one
@@ -850,7 +862,7 @@ Step 7.5 (phase CHECKS and REVIEW), and the final report (Step 8). Concretely:
 
 ### Branch-per-Phase model (the core invariant)
 - **ONE `PHASE_BRANCH` (`{phase_branch_prefix}{N}-{FEATURE_SLUG}`, e.g. `phase/3-007-bookings-export-fields`) per phase**, created ONCE (Step 5.6) from the feature branch. The slug is the spec directory of `$TASKS_PATH` — resolved once at Step 5.5 and passed verbatim to every agent and `task-git` call (`--phase-branch=`); nothing downstream re-derives it.
-- **Every** task in the phase is committed onto `PHASE_BRANCH` (one commit per task — `feat({TASK_ID}): ...`), directly, by `task-finisher`. No worktrees, no task branches, no merge-back.
+- **Every** task in the phase is committed onto `PHASE_BRANCH` (one commit per task — `feat({TASK_ID}): ...`), directly, by the commit script (`task-commit.sh` or `commands.task_commit`). No worktrees, no task branches, no merge-back.
 - **Checks run ONCE per phase** (Step 7.5): the `checks` list (legacy: Pint + PHPStan(changed files) + Tests), deferred from each task via `--defer-checks`.
 - **The phase branch merges into the feature branch exactly ONCE** (Step 7.5), only after CHECKS pass: first `squash-commits --scope=phase` makes one phase commit, then `git merge --ff-only`. **NEVER** into development. **PROHIBITED: `--no-ff` and `git merge --squash`** for the phase merge.
 - Because the name carries the feature slug, a pre-existing `PHASE_BRANCH` can only be **this** feature's interrupted phase — reuse it (Step 5.55), never rename or delete it. A legacy flat `{phase_branch_prefix}{N}` from the old naming scheme is left untouched and is never built on.
@@ -866,12 +878,12 @@ Step 7.5 (phase CHECKS and REVIEW), and the final report (Step 8). Concretely:
 ### Delegation
 - phase-runner **does NOT implement tasks** — it only orchestrates, checks and decides.
 - Code for one task → `task-coder` agent (Sonnet), via the **Agent tool**, one call per task.
-- Commit + time log for one task → `task-finisher` agent (Haiku), via the **Agent tool**, one call per task, only after phase-runner checked the coder's result (Step 7 item 5).
+- Commit + time line for one task → `COMMIT_CMD` (`scripts/task-commit.sh` or `commands.task_commit`) via **Bash**, one call per task, only after phase-runner checked the coder's result (Step 7 item 5). Read the exit code. Do not start an agent for the commit.
 - Phase branch lifecycle (CREATE / CHECKS / MERGE) → `task-git --scope=phase` via the **Skill tool**.
 - One commit per phase → `squash-commits --scope=phase` via the **Skill tool**.
 - Review → `general-purpose` agents per provider; review fix → one `general-purpose` agent (Step 7.5 items 1.5, 1.6).
 - Task verification → `scripts/verify-task.{sh,ps1}` via **Bash/PowerShell**; read the exit code, do not re-derive the verdict from git output.
-- **Do NOT use** the Skill tool for `task-coder` / `task-finisher` — use only the Agent tool.
+- **Do NOT use** the Skill tool for `task-coder` — use only the Agent tool.
 - Agents never start other agents. phase-runner starts every agent itself.
 - **Always use `$TASKS_PATH`** (found via Glob) in agent prompts — never hardcode `specs/001-aps-payment-link/tasks.md`.
 - **Always pass `PHASE_BRANCH`** in agent prompts, and **always extract related files** from the task text as an explicit SCOPE list.

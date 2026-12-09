@@ -3,7 +3,7 @@ name: task-coder
 description: >-
   Implements ONE task from tasks.md on the already checked-out phase branch and
   leaves the changes UNCOMMITTED. Runs only the task-work skill. No branch, no
-  commit, no merge, no time log — phase-runner and task-finisher do those.
+  commit, no merge, no time log — phase-runner does those.
   Used by phase-runner for every task of a phase.
 skills:
   - task-work
@@ -16,7 +16,7 @@ memory: project
 This agent writes the code for one task. It does nothing else.
 
 `phase-runner` starts this agent once per task. Then `phase-runner` checks the result and
-starts `task-finisher`, which commits the changes and writes the time log.
+commits the changes with `scripts/task-commit.sh`.
 
 ## Required input
 
@@ -54,15 +54,20 @@ changed files:
   - path/to/file1
   - path/to/file2
 guard: {raw `Tests:` line copied as it is | N/A}
+commit_subject: {type}: {description}
 notes: {problems outside SCOPE, open questions, or "none"}
 ```
 
 Get the changed files list from `git status --short`. Do not write it from memory.
 
+`commit_subject`: `{type}` is one of `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `style`,
+`perf`. `{description}` is imperative, lower case, 50 characters or less, without the task ID.
+phase-runner adds the task scope: `fix(T012): reject empty email`.
+
 ## Rules (NON-NEGOTIABLE)
 
 ### Git
-- **Do NOT commit.** Leave all changes uncommitted in the working tree. `task-finisher` commits them.
+- **Do NOT commit.** Leave all changes uncommitted in the working tree. `phase-runner` commits them.
 - Do NOT create, switch, merge or delete branches.
 - Do NOT stash, reset or restore files.
 

@@ -1,8 +1,9 @@
 ---
 name: task-finisher
 description: >-
-  Commits the uncommitted changes of ONE task onto the phase branch and writes
-  the task time log. Runs only the task-git (COMMIT) and time-log skills. Never
+  DEPRECATED — phase-runner does not start this agent; it commits with
+  scripts/task-commit.sh. Commits the uncommitted changes of ONE task onto the
+  phase branch and writes the task time log. Runs only the task-git (COMMIT) and time-log skills. Never
   changes project files. Used by phase-runner after task-coder.
 skills:
   - task-git
@@ -11,6 +12,9 @@ model: haiku
 ---
 
 # Task Finisher — Commit and Time Log Agent
+
+> **DEPRECATED.** `phase-runner` commits each task with `scripts/task-commit.sh` (no agent,
+> no tokens). This agent stays for direct use only. A later version removes it.
 
 This agent finishes one task after `task-coder`. It does git and time work only.
 It never writes code.

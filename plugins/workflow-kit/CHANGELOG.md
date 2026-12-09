@@ -4,11 +4,31 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.15.0]
+
+### Added
+
+- **`scripts/task-commit.sh`.** A deterministic commit of one task: it checks the phase branch,
+  stages all changes, commits (optional `--wrapper`, `--trailer`), retries once on a matching
+  hook error (`--retry-on`, `--retry-env`), and prints `COMMIT <sha> <subject>` and
+  `TIME <start> → <end> (<duration>) files=N +ins -del`. Exit `0` ok, `1` the task did not
+  land, `2` bad call or wrong branch. The subject must carry `(<TASK_ID>)`; the script cuts it
+  to 72 characters.
+- **`.claude-project.json` keys:** `commit.wrapper`, `commit.retry` (`on`, `env`),
+  `commit.trailer`, and `commands.task_commit` (a project command with the same contract).
+  `project-setup` proposes `wrapper` for `mise.toml` and `retry` for `hk.pkl`.
 
 ### Changed
 
+- **`phase-runner` commits without an agent.** After `task-coder`, phase-runner runs the commit
+  script with one Bash call instead of the `task-finisher` agent (about 70–85k tokens per task
+  before). The subject comes from the new `commit_subject:` line of the coder report, or from
+  the task text. Exit `1` or `2` → STOP.
 - **`phase-runner` fix round checks open tasks.** For each new invariant that a review fix adds, the fix agent checks the open tasks in `tasks.md` (outside the current phase) that touch the same code and reports conflicts. phase-runner prints them and lists them in the phase report, so a conflict shows at fix time, not phases later.
+
+### Deprecated
+
+- **`task-finisher` agent.** phase-runner does not start it. A later version removes it.
 
 ## [0.14.0]
 

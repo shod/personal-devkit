@@ -16,7 +16,7 @@ An old `feature_branch` key is ignored.
 | `commands` | object | **yes** for phase-runner | Shell commands that agents run. Agents never write Docker or test commands by hand. |
 | `checks` | string[] | recommended | The `commands` keys that phase CHECKS runs, in order. |
 | `review` | object | no | Phase review settings. |
-| `commit` | object | no | Commit message settings for `task-git`. |
+| `commit` | object | no | Commit settings for `task-git` and the task commit script (`scripts/task-commit.sh`). |
 
 ## `paths`
 
@@ -42,6 +42,7 @@ End commands with `2>&1`, so the output includes errors.
 | `pint` | phase CHECKS (legacy) | Formatter (Laravel). |
 | `phpstan` | phase CHECKS (legacy), task-work | Static analysis (PHP). |
 | `migrate` | phase-runner after merge | Migrates the dev database. |
+| `task_commit` | phase-runner, every task | Optional. Replaces `scripts/task-commit.sh` with a project command. See "Task commit contract" below. |
 | any other key | agents | Project commands: `make:*`, `up`, `down`, `flutter:*`, … |
 
 ## `checks`
@@ -80,14 +81,54 @@ A check-only formatter (`ruff format --check`) fails the phase on any difference
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `scope_case` | `"upper"` \| `"lower"` | `"upper"` | The case of the task ID in the commit scope. `upper`: `feat(T001): ...`. `lower`: `feat(t001): ...`. |
+| `wrapper` | string | none | A prefix for `git commit`, so that the git hooks find the project tools. Example: `"mise exec --"`. |
+| `retry` | object | none | One retry when `git commit` fails. `on`: an extended regex for the commit output. `env`: the variables for the retry. Before the retry, the script stages the files again (a hook can change them). |
+| `trailer` | string | none | One trailer line for every task commit, for example `"Co-Authored-By: …"`. Without this key, task commits have no trailer. |
 
 ```json
-"commit": { "scope_case": "lower" }
+"commit": {
+  "scope_case": "lower",
+  "wrapper": "mise exec --",
+  "retry": { "on": "typos", "env": { "HK_JOBS": "32" } },
+  "trailer": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+}
 ```
+
+`wrapper`, `retry` and `trailer` apply only to the task commits that phase-runner makes with
+`scripts/task-commit.sh`. phase-runner reads them and passes them to the script as options.
 
 Use `"lower"` when commitlint has the rule `scope-case: lower-case`. Otherwise commitlint
 rejects every task commit. `verify-task` finds task commits in any case, so both values work
 with phase-runner.
+
+### Task commit contract
+
+phase-runner commits each task with one Bash call (no agent):
+
+```
+{COMMIT_CMD} --phase-branch="<name>" --task="<TASK_ID>" --start="<YYYY-MM-DD HH:MM:SS>" \
+             --subject="<type>(<task-scope>): <description>" \
+             [--wrapper="…"] [--trailer="…"] [--retry-on="…"] [--retry-env=KEY=VALUE]...
+```
+
+`COMMIT_CMD` is `commands.task_commit`, or `bash {plugin_root}/scripts/task-commit.sh`.
+A `commands.task_commit` command must keep this contract:
+
+| Exit code | Meaning | phase-runner |
+|---|---|---|
+| `0` | The commit is on the phase branch. | Continues. |
+| `1` | The task did not land: no changes, or `git commit` failed. | Marks the task INCOMPLETE and STOPs. |
+| `2` | Bad options, or the wrong branch. | STOPs. |
+
+On exit `0`, stdout has two lines:
+
+```
+COMMIT <short sha> <subject>
+TIME <start> → <end> (<HHh MMm SSs>) files=<N> +<ins> -<del>
+```
+
+The subject must contain `(<TASK_ID>)` in any case, because `verify-task.sh` finds the
+commit by it. The subject is one line, 72 characters or less.
 
 ## `review`
 
