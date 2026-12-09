@@ -4,6 +4,12 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **`phase-runner` fix round checks open tasks.** For each new invariant that a review fix adds, the fix agent checks the open tasks in `tasks.md` (outside the current phase) that touch the same code and reports conflicts. phase-runner prints them and lists them in the phase report, so a conflict shows at fix time, not phases later.
+
 ## [0.14.0]
 
 ### Changed

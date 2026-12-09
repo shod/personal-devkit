@@ -631,10 +631,16 @@ the merge exactly once.
                  - If commands.test:guard exists, run it before the commit; it must be green.
                  - If a finding is wrong (not a real problem), do not change code for it;
                    explain why in your report.
+                 - For each new invariant the fix adds (a new check, guard, constraint or
+                   rule that code must follow), read the open tasks ('- [ ]') in
+                   {$TASKS_PATH} outside Phase {N}. Find the tasks that touch the same
+                   code. Report each task that conflicts with the invariant. Do NOT change
+                   tasks.md for it.
                  - Commit once on {PHASE_BRANCH}:
                    git commit -m \"fix(phase-{N}): review findings (round {FIX_ROUND})\"
                  - Do NOT merge, rebase, squash or push.
-                 Return: the list of findings with 'fixed' or 'not a real problem' and why."
+                 Return: the list of findings with 'fixed' or 'not a real problem' and why.
+                 Then the list of task conflicts: task ID, invariant, conflict — or 'none'."
       )
       ```
    5. Check the result yourself:
@@ -642,6 +648,9 @@ the merge exactly once.
         and `git show --stat HEAD` must show changed files.
       - No commit → print the agent report. If the agent said that all findings are not real
         problems, show its reasons and ask the user: "Merge anyway" or "Stop". Otherwise **STOP**.
+      - The agent reported task conflicts → print each one:
+        `⚠ {TASK_ID} conflicts with the fix: {invariant} — {conflict}`. Keep them for the phase
+        report. Do not stop for them; the user decides before the later phase starts.
    6. Run item 1 (**CHECKS**) again on the whole phase. On failure → **STOP**, as in item 1.
    7. Run item 1.5 (**REVIEW**) again. The new reports replace the old files; the old versions
       stay in git history. Then apply **Decide** again.
@@ -742,6 +751,8 @@ Print the task summary table:
 - **skipped tasks** — show only task ID and "skipped (already [x])"; no timing or tokens.
 - **resumed tasks** (`RESUMED_TASKS`, Step 5.57) — show `↺ {TASK_ID} — resumed (already on phase branch)`; no timing or tokens.
 - **review fix rounds** — add `Review fixes: {FIX_ROUND} round(s) → CRITICAL {before} → {after}` under the phase review line when `FIX_ROUND > 0`.
+- **fix task conflicts** — under the review fixes line, list each conflict from Step 7.5 item 1.6:
+  `⚠ {TASK_ID} conflicts with the fix: {invariant} — {conflict}`. Omit the list when there are none.
 - **Wall time** — sum of all task durations.
 
 Then print the orchestrator-level tools report:
