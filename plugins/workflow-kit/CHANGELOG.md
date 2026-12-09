@@ -4,6 +4,44 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0]
+
+### Changed
+
+- **`project-setup` is a wizard by sections.** It runs `paths` → `commands` → `checks` →
+  `review` → `commit`, one summary and one question per section. `--section=<name>[,<name>]`
+  runs only some sections; `--check` works with it. `--review-only` stays as an alias of
+  `--section=review`.
+- **`project-setup` finds problems in existing keys**, not only missing keys. A change of an
+  existing key shows `before → after` with a reason and needs its own yes. It finds:
+  - a check-only formatter in `checks`, also inside an aggregate task such as
+    `mise run check`; it derives the fixer (`pint --test` → `pint`) and puts it first;
+  - a `checks` key that is not in `commands`;
+  - an empty `review.rules` or a missing rule of a detected stack;
+  - a review plugin that is installed but not enabled for the project; it proposes the
+    `enabledPlugins` entry in `.claude/settings.json`;
+  - a plugin marketplace that is missing from `extraKnownMarketplaces` in
+    `.claude/settings.json`; it copies the source from `known_marketplaces.json`, so other
+    machines and CI find the plugin;
+  - a plugin that `.claude/settings.local.json` disables; it reports this and never writes the
+    personal settings files;
+  - a path in `paths` that does not exist, a command that uses a missing file or service.
+- **`project-setup` reads task runners** as command sources: `mise.toml` `[tasks]`,
+  `Makefile`, `composer.json` and `package.json` scripts. It finds where each app runs its
+  tools (host through mise, Docker, Sail) instead of assuming Sail.
+- **phase-runner hints** point to `/project-setup --section=review`; an empty `review.rules`
+  also gets the hint.
+
+### Added
+
+- **`project-setup` section `paths`.** Proposes `phase_branch_prefix`, `task_branch_prefix`,
+  `tasks_md` (from `.specify/` or the found `tasks.md` files) and one key per detected app
+  (`backend`, `mobile`, `frontend`, or the folder name).
+- **`project-setup` info for Compose project names.** A compose file without `name:` in a
+  folder with a common name (`api`, `backend`) gets a note: projects share containers and volumes.
+- **Example `monorepo-mise.json`.** Laravel + Flutter with tools on the host through mise,
+  derived fixers in `checks`, and `migrate` in Docker.
+
 ## [0.15.0]
 
 ### Added

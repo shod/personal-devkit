@@ -160,8 +160,13 @@ on it, and runs CHECKS and REVIEW again.
 | FastAPI | `python-kit:fastapi-best-practices` | python-kit |
 | Python | `python-kit:python-best-practices` | python-kit |
 
-The plugin must be installed in the project. If it is not, review writes
-`Rules not loaded: <name>` and continues.
+The plugin must be installed and **enabled** for the project: `enabledPlugins` has
+`"<plugin>@<marketplace>": true` in `.claude/settings.local.json`, `.claude/settings.json` or
+`~/.claude/settings.json` (the first file that has the key wins). If it is not, review writes
+`Rules not loaded: <name>` and continues. `project-setup --section=review` finds this and
+proposes the `enabledPlugins` entry. It also proposes `extraKnownMarketplaces` for the plugin's
+marketplace, so other machines and CI can install the plugin. It never writes
+`.claude/settings.local.json`.
 
 ### `review.providers[]`
 

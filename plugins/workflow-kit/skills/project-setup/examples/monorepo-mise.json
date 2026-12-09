@@ -1,0 +1,43 @@
+{
+  "_comment": "Monorepo: Laravel API in apps/api, Flutter app in apps/mobile. Tools run on the host through the root mise.toml tasks. Only migrate runs in the api container. pint and flutter:format are fixers derived from the check-only mise tasks api:format and mobile:format.",
+  "project": "my-mise-monorepo",
+  "docker": {
+    "compose_file": "./apps/api/compose.yaml",
+    "service": "api",
+    "exec": "docker compose -f ./apps/api/compose.yaml exec api"
+  },
+  "commands": {
+    "check": "mise run check 2>&1",
+    "test": "mise run test 2>&1",
+    "api:test": "mise run api:test 2>&1",
+    "mobile:test": "mise run mobile:test 2>&1",
+    "pint": "cd apps/api && mise exec -- php vendor/bin/pint 2>&1",
+    "flutter:format": "cd apps/mobile && mise exec -- dart format lib test 2>&1",
+    "flutter:analyze": "cd apps/mobile && mise exec -- flutter analyze 2>&1",
+    "phpstan": "mise run api:lint 2>&1",
+    "test:filter": "cd apps/api && mise exec -- php vendor/bin/pest --filter={FILTER} 2>&1",
+    "flutter:test:filter": "cd apps/mobile && mise exec -- flutter test --plain-name \"{FILTER}\" 2>&1",
+    "migrate": "docker compose -f ./apps/api/compose.yaml exec api php artisan migrate --force 2>&1",
+    "make:model": "cd apps/api && mise exec -- php artisan make:model {PATH} 2>&1",
+    "make:test": "cd apps/api && mise exec -- php artisan make:test {PATH} --pest 2>&1",
+    "mobile:run": "mise run mobile:run 2>&1"
+  },
+  "checks": ["pint", "flutter:format", "check"],
+  "paths": {
+    "backend": "./apps/api",
+    "mobile": "./apps/mobile",
+    "tasks_md": "specs/*/tasks.md",
+    "task_branch_prefix": "task/",
+    "phase_branch_prefix": "phase/"
+  },
+  "review": {
+    "mode": "report",
+    "rules": [
+      "laravel-kit:laravel-review",
+      "flutter-kit:flutter-best-practices"
+    ]
+  },
+  "commit": {
+    "wrapper": "mise exec --"
+  }
+}
