@@ -4,7 +4,8 @@
 **Scope**: a new product with a Spec Kit process. The reference stack is Flutter (`apps/mobile`) +
 Laravel (`apps/api`) in one monorepo. For another stack, keep the phases and change the tools.
 **Target**: from a PRD to a merged, checked project skeleton in 1–2 working days.
-**Status**: v0.2. Phase 1 uses the Copier template `project-template-flutter-laravel`.
+**Status**: v0.2. Phase 1 uses the Copier template `flutter-laravel` from the private repository
+`shod/personal-devkit-template`.
 
 ## Overview
 
@@ -45,14 +46,15 @@ In `boonker` the platform decisions came after the constitution. This caused two
 
 ### 1.1 Create the repository from the template
 
-The template is the Copier template `project-template-flutter-laravel`.
+The template is `flutter-laravel` in the private repository `shod/personal-devkit-template`.
+The repository holds several Copier templates. Run `gh auth setup-git` one time, so that git can read it.
 It creates the root toolchain, CI, the secret scan, the Claude Code settings and the document skeletons.
 It does not create `apps/mobile` and `apps/api`. Feature 001 creates them (constitution principle IX).
 
 1. Run Copier. Answer the questions (slug, name, app ID domain, tool versions, PostgreSQL major).
 
    ```
-   uvx copier copy --trust gh:shod/project-template-flutter-laravel C:/Projects/<slug>
+   uvx copier copy --trust --data template=flutter-laravel gh:shod/personal-devkit-template C:/Projects/<slug>
    ```
 
 2. Open the new folder.
