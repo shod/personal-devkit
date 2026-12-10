@@ -4,16 +4,15 @@
 **Scope**: a new product with a Spec Kit process. The reference stack is Flutter (`apps/mobile`) +
 Laravel (`apps/api`) in one monorepo. For another stack, keep the phases and change the tools.
 **Target**: from a PRD to a merged, checked project skeleton in 1–2 working days.
-**Status**: v0.1. The project template (Phase 2) is not ready yet. Until then, copy the files
-from `boonker` (see the file list in Phase 2).
+**Status**: v0.2. Phase 1 uses the Copier template `project-template-flutter-laravel`.
 
 ## Overview
 
 | Phase | Result | Main tool |
 | :-- | :-- | :-- |
 | 0. Inputs | PRD, design link, donor apps | — |
-| 1. Product | `docs/intent.md`, donor snapshot, `docs/decisions.md` | `/intent`, `/mattpocock-skills:grilling` |
-| 2. Repository | Repo with toolchain, Spec Kit, preset, plugins | template, `specify init`, `/speckit-preset`, `/project-setup` |
+| 1. Repository | Repo with toolchain, CI, Spec Kit, preset, kits, doc skeletons | Copier template, `specify init`, `/shod-speckit:speckit-preset` |
+| 2. Product | `docs/intent.md`, donor snapshot, `docs/decisions.md` | `/intent`, `/mattpocock-skills:grilling` |
 | 3. Constitution | `.specify/memory/constitution.md` v1.0.0 | `/speckit-constitution` |
 | 4. Product-to-code bridge | `docs/process.md`, `docs/screen-map.md` | manual + agent |
 | 5. Skeleton feature | `specs/001-project-skeleton/`, green CI | `/spec-prepare`, `/phase-runner` |
@@ -30,18 +29,62 @@ In `boonker` the platform decisions came after the constitution. This caused two
 
 ## Phase 0. Inputs
 
-1. Put the PRD in `docs/` as Markdown. Keep the original file name.
+1. Convert the PRD to Markdown.
 2. Write down the design source (Figma file link). Note the page with colors, type and components.
 3. List the donor apps: earlier projects whose code or patterns you can reuse.
 4. List the release platforms and stores that you already know.
 
-**Gate**: the PRD is in `docs/`. You know the donor apps (or "none").
+**Gate**: the PRD is in Markdown. You know the donor apps (or "none").
 
 ---
 
-## Phase 1. Product
+## Phase 1. Repository
 
-### 1.1 Intent
+> **Caution**: check the git author email before the first commit.
+> Run `git config user.email`. The work email must not appear in a personal project.
+
+### 1.1 Create the repository from the template
+
+The template is the Copier template `project-template-flutter-laravel`.
+It creates the root toolchain, CI, the secret scan, the Claude Code settings and the document skeletons.
+It does not create `apps/mobile` and `apps/api`. Feature 001 creates them (constitution principle IX).
+
+1. Run Copier. Answer the questions (slug, name, app ID domain, tool versions, PostgreSQL major).
+
+   ```
+   uvx copier copy --trust gh:shod/project-template-flutter-laravel C:/Projects/<slug>
+   ```
+
+2. Open the new folder.
+3. Run `git init -b main`.
+4. Run `git config user.email`. Check the email.
+5. Copy the PRD into `docs/`. Keep the original file name.
+
+You can change the tool versions and the PostgreSQL major later. Run `uvx copier update --data <key>=<value>`.
+
+### 1.2 Spec Kit
+
+1. Run `specify init --here --integration claude --script ps`.
+2. Use `--script sh` if the project does not run on Windows.
+3. Run `/shod-speckit:speckit-preset install`. The preset adds the Traceability section to every new `spec.md`.
+4. Check that `.specify/presets/shod-speckit/` exists.
+
+### 1.3 Toolchain and Claude Code
+
+1. Run `mise trust`.
+2. Run `mise install`.
+3. Run `mise run doctor`. The API steps can fail before feature 001. Check only the tool versions.
+4. Run `/project-setup --check`. It reports problems in `.claude-project.json`.
+5. Make the first commit.
+
+**Gate**: `mise install` passes. `mise run secrets:check` passes. `/shod-speckit:speckit-preset status`
+shows the preset. The first commit is on `main`.
+
+---
+
+## Phase 2. Product
+
+### 2.1 Intent
 
 1. Run `/intent <path to the PRD or brief>`.
 2. Answer the questions of the skill. Keep the intent to 1–2 pages.
@@ -49,7 +92,7 @@ In `boonker` the platform decisions came after the constitution. This caused two
 
 Result: `docs/intent.md` with `G-n`, `SC-n`, `OOS-n`, and the "Product context" block in `CLAUDE.md`.
 
-### 1.2 Donor snapshot (only when a donor app exists)
+### 2.2 Donor snapshot (only when a donor app exists)
 
 1. Open the donor repository in a separate session.
 2. Ask the agent for a technical snapshot of the donor app. Use the marks **[Reuse]**, **[Adapt]**
@@ -60,12 +103,15 @@ Result: `docs/intent.md` with `G-n`, `SC-n`, `OOS-n`, and the "Product context" 
 
 Reference: `boonker/docs/flutter-app-snapshot.md`, `boonker/docs/cybersec-app-snapshot.md`.
 
-### 1.3 PRD grilling and the decision log
+### 2.3 PRD grilling and the decision log
 
-1. Create `docs/decisions.md` with three sections: «Решено», «Открыто», «Вне сессии».
-2. Run `/mattpocock-skills:grilling` on the PRD. Go section by section.
-3. Write each answer as a row: `Q-NN | Topic | Decision | Why | PRD link`.
-4. Ask the platform and infrastructure questions below in the same session.
+The template creates `docs/decisions.md` with the sections «Решено», «Открыто», «Вне сессии»
+and the platform questions P1–P13.
+
+1. Run `/mattpocock-skills:grilling` on the PRD. Go section by section.
+2. Write each answer as a row: `QNN | Topic | Decision | Why | PRD link`.
+3. Ask the platform and infrastructure questions P1–P13 in the same session.
+4. Move each answered `Pn` to «Решено» with a new `QNN`.
 5. Do not edit the PRD. A decision that changes the PRD goes to `docs/decisions.md` only.
 6. To cancel a decision, strike it out and add a link to the new decision. Do not delete rows.
 
@@ -89,69 +135,26 @@ Answer all of them before Phase 3. The constitution depends on them.
 | P12 | Environments | `test` and `prod` |
 | P13 | User identifier for third parties | UUIDv7, no personal data |
 
+If an answer changes a template value (for example P6 changes the PostgreSQL major), run
+`uvx copier update --data <key>=<value>` before Phase 3.
+
 **Gate**: `docs/intent.md` exists. P1–P13 have answers in «Решено» or are in «Открыто» with an
 owner. No open question blocks the constitution.
-
----
-
-## Phase 2. Repository
-
-> **Caution**: check the git author email before the first commit.
-> Run `git config user.email`. The work email must not appear in a personal project.
-
-### 2.1 Create the repository
-
-Template (when ready): create the repository from the project template. Then replace the
-placeholders `{{project}}`, `{{Project}}` and the tool versions.
-
-Without the template, copy these files from `boonker` and change the names and versions:
-
-| File | What to change |
-| :-- | :-- |
-| `mise.toml` | Tool versions, database name in `api:*` tasks |
-| `.github/workflows/ci.yml` | Database name and credentials, PHP extensions |
-| `.gitleaks.toml`, `tool/` (secret check) | Paths to `config/*.json` |
-| `.gitattributes`, `.gitignore` | Nothing |
-| `scripts/doctor-php-extensions.php` | The list of PHP extensions |
-| `apps/api/scripts/*.php` | Nothing |
-| `.claude/settings.json` | The list of kits |
-| `README.md` | Product name, database name |
-
-Do not copy `apps/mobile` and `apps/api`. Feature 001 creates them with `flutter create` and
-`laravel new` after `mise.toml` exists (constitution principle IX).
-
-### 2.2 Spec Kit
-
-1. Run `specify init --here --integration claude --script ps`.
-2. Use `--script sh` if the project does not run on Windows.
-3. Run `/speckit-preset install`. The preset adds the Traceability section to every new `spec.md`.
-4. Check that `.specify/presets/shod-speckit/` exists.
-
-### 2.3 Claude Code settings
-
-1. Enable the kits in `.claude/settings.json`: `workflow-kit`, `shod-speckit` and the stack kits
-   (`laravel-kit`, `flutter-kit`, `python-kit`).
-2. Create `CLAUDE.md`. Use the structure of `boonker/CLAUDE.md`: short description, "Product
-   context", "Sources of truth" table, source priority, "How to work".
-3. Run `/project-setup`. It creates `.claude-project.json` (commands, checks, review rules,
-   commit wrapper). Commands that need the apps can wait for Phase 5.
-
-**Gate**: `mise install` passes. `specify version` works. `/speckit-preset status` shows the
-preset. The first commit is on `main`.
 
 ---
 
 ## Phase 3. Constitution
 
 1. Run `/speckit-constitution`.
-2. Give the agent these inputs: `docs/intent.md`, `docs/decisions.md`, the donor snapshot,
-   and `boonker/.specify/memory/constitution.md` as the base.
-3. Keep the generic principles. Change only the project names and versions.
-4. Write the product principles from the decisions.
+2. Give the agent these inputs: `docs/constitution-base.md`, `docs/intent.md`, `docs/decisions.md`
+   and the donor snapshot.
+3. Keep the principles marked `[GENERIC]`. Change only the project names and versions.
+4. Rewrite the principles marked `[ADAPT]` from the decisions. Replace every `TODO`.
 5. Check that each MUST rule can be checked by a test, a linter, CI or a review.
-6. Commit with the message `docs: ratify constitution v1.0.0 (<stack summary>)`.
+6. Delete `docs/constitution-base.md`.
+7. Commit with the message `docs: ratify constitution v1.0.0 (<stack summary>)`.
 
-Generic principles in the boonker constitution:
+Principles in `docs/constitution-base.md` (from the boonker constitution v2.1.0):
 
 | Principle | Generic? |
 | :-- | :-- |
@@ -177,15 +180,18 @@ Skip 4.2 for a project without UI.
 
 ### 4.1 Process document
 
-1. Copy `boonker/docs/process.md` to `docs/process.md`.
-2. Update section 1 (sources of truth) and section 2 (IDs).
+The template creates `docs/process.md`. Sections 5–9 are ready.
+
+1. Fill section 1: the PRD file name and the Figma link.
+2. Check section 2 (IDs).
 3. Write section 4 (feature order). Rule: first data and shared UI, then the screens that need them.
    Add milestones.
-4. Keep sections 5–9 (feature cycle, `/spec-prepare` input, UI check, gaps, Definition of Done).
 
 ### 4.2 Screen map
 
-1. Create `docs/screen-map.md`. Use the structure of `boonker/docs/screen-map.md`.
+The template creates `docs/screen-map.md` with empty tables. Example of a full map: `boonker/docs/screen-map.md`.
+
+1. Fill the Figma sections table.
 2. Give each screen an ID `S-NN`. Link it to stories, `FR`, the Figma frame and the feature.
 3. Write the required states of each screen: loading, ready, empty, failed.
 4. Compare Figma with the PRD edge cases. Write each missing screen or state as `GAP-NN`.
@@ -199,26 +205,14 @@ Skip 4.2 for a project without UI.
 
 ### 5.1 Prepare the spec
 
-1. Run `/spec-prepare` with the input below. Change the names and the scope.
-
-   ```text
-   Feature: project skeleton.
-   Scope: mise.toml, apps/mobile (flutter create), apps/api (laravel new), CI with checks only.
-   Stories:
-   - Start work on a clean machine: setup from README, local API with database, app on the emulator shows "server reachable".
-   - One command checks everything: `mise run check` runs format check, analyzers, tests, secret scan.
-   - Each change is checked automatically: CI runs the same mise tasks on each PR.
-   Mobile core: HTTP client with one error mapper, secure storage, crash and analytics interfaces with fakes,
-   text resources, shared state view, text-scale test helper.
-   Server base: health endpoint, one error format, public config endpoint, session-token auth without sign-in endpoints.
-   Out of scope: deploy, store builds, sign-in screens.
-   Traceability: G-n from docs/intent.md, decisions P1–P13.
-   ```
-
-2. Answer the clarify questions. In `boonker` they were: CI scope, size of the mobile core, size of
+1. Open `docs/001-skeleton-input.md`. The template filled in the project names, app IDs and database names.
+2. Change the scope if the decisions need it.
+3. Run `/spec-prepare` with the text block of this file.
+4. Answer the clarify questions. In `boonker` they were: CI scope, size of the mobile core, size of
    the server base.
-3. Check that `spec.md` has the Traceability section.
-4. Check that `contracts/openapi.yaml` describes `health` and the error format.
+5. Check that `spec.md` has the Traceability section.
+6. Check that `contracts/openapi.yaml` describes `health` and the error format.
+7. Delete `docs/001-skeleton-input.md` after the merge of feature 001.
 
 ### 5.2 Implement
 
@@ -248,7 +242,7 @@ Skip 4.2 for a project without UI.
 2. Merge the PR after CI is green.
 3. Write the problems of this start in `personal-devkit/docs/` as a fixes file
    (see `workflow-kit-fixes-from-*.md`).
-4. Update this runbook and the project template with the fixes.
+4. Update this runbook and the project template with the fixes. Tag a new template version.
 
 ---
 
@@ -267,4 +261,4 @@ These problems cost time in `boonker`. The template must contain the fixes.
 | The Laravel installer adds its own agent guide files | Delete them. The root `CLAUDE.md` and the kits are the only agent guides. |
 | Format tasks change files during checks | `format` tasks only check (`--set-exit-if-changed`, `pint --test`). Fixers run as separate commands in `.claude-project.json` → `checks`. |
 | The emulator URL does not work on a real phone | `config/dev.json` uses `10.0.2.2`. For a phone, use `adb reverse` and `config/dev.local.json` (gitignored). |
-| The preset and the intent were added after feature 001 | Follow the order of this runbook: Phase 1 and 2.2 before Phase 5. |
+| The preset and the intent were added after feature 001 | Follow the order of this runbook: Phases 1–3 before Phase 5. |
