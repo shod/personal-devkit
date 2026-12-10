@@ -32,7 +32,7 @@
     {
       "name": "shod-speckit",
       "source": "./plugins/shod-speckit",
-      "description": "Spec Kit process extensions: intent step before the PRD, intent/PRD traceability in every spec (Spec Kit preset that survives specify upgrades)."
+      "description": "Spec Kit process extensions: intent step before the PRD, intent/PRD traceability in every spec, attention report (risk categories) for the plan and the branch diff (Spec Kit preset that survives specify upgrades)."
     }
   ]
 }

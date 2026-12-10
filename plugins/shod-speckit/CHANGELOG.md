@@ -4,6 +4,31 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0]
+
+### Added
+
+- **Preset `shod-speckit` 0.2.0** — `speckit.plan` (append): new phase "Attention report". After
+  Phase 1 the plan command writes `FEATURE_DIR/attention.md`: findings by risk category (data &
+  schema, payments, auth, security & secrets, concurrency & side effects, public contracts,
+  infra/config/dependencies, deletions, accepted risks), High/Medium/Low levels, overall risk,
+  "Review first", decisions to confirm, operational steps. High findings are grounded in code.
+  This command file is the single source of truth for the categories, levels and format.
+- **`attention-report` skill** (stack-agnostic) — `diff` mode rates the branch diff from the
+  merge-base with the same categories → `attention-diff.md`: summary, "Review first", findings
+  with layer and tests, Mermaid layer map, critical-flow and ER diagrams (only when payments,
+  auth or schema change), spec coverage (plan vs diff, unchecked tasks, requirements without
+  code or tests, changes outside the spec), decisions to confirm, deploy & rollout, manual test
+  plan. Diff-only checks: weakened tests, "unchanged" claims without a regression test,
+  swallowed errors, observability, rollback note per High finding. Optional focus text.
+  `plan` mode re-runs the plan report without `/speckit-plan`.
+- **Stack hints through the project config** — the skill reads `.claude-project.json` →
+  `review.attention` (`rules`, `layers`, `risk_paths`, `base`; schema in workflow-kit
+  `project-setup`). Hint skills follow `references/stack-hints-contract.md`; the first ones are
+  `laravel-kit:laravel-attention` and `flutter-kit:flutter-attention`. Without hints, files are
+  classified by role. The plan report also uses `risk_paths`.
+- **`speckit-preset` skill** — verification also checks the re-composed plan command.
+
 ## [0.1.1]
 
 ### Fixed

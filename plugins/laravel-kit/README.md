@@ -11,6 +11,9 @@ Laravel expertise, reusable across Laravel backends.
 - **pint** — Laravel Pint formatting gate
 - **laravel-review** — Laravel rules for the `workflow-kit:review` skill. Enable it in
   `.claude-project.json` → `review.rules: ["laravel-kit:laravel-review"]`
+- **laravel-attention** — Laravel hints (layers, generated files, tests, risk signals) for the
+  `shod-speckit:attention-report` skill. Enable it in
+  `.claude-project.json` → `review.attention.rules: ["laravel-kit:laravel-attention"]`
 
 ## Applies cleanly to horoscope
 Laravel 12 / PHP 8.3 / Sail / Sanctum / Horizon / Pint / larastan ≥8 / Pest —

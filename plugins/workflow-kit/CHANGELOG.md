@@ -4,6 +4,16 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.1]
+
+### Added
+
+- **`.claude-project.json` schema: `review.attention`** — stack hints for the shod-speckit
+  attention report: `rules` (hint skills such as `laravel-kit:laravel-attention`,
+  `flutter-kit:flutter-attention`), `layers` (project globs per generic layer), `risk_paths`
+  (category → globs), `base` (default diff base). The Laravel, Flutter and monorepo examples
+  list the hint skills.
+
 ## [0.16.0]
 
 ### Changed

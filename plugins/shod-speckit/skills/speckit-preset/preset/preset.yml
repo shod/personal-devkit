@@ -2,9 +2,9 @@ schema_version: "1.0"
 
 preset:
   id: "shod-speckit"
-  name: "shod-speckit: intent traceability"
-  version: "0.1.1"
-  description: "Adds an intent/PRD Traceability section to every spec and a traceability pass to /speckit.analyze."
+  name: "shod-speckit: intent traceability and attention report"
+  version: "0.2.0"
+  description: "Adds an intent/PRD Traceability section to every spec, a traceability pass to /speckit.analyze and an attention report (attention.md) to /speckit.plan."
   author: "Oleg Shmyk"
   repository: "https://github.com/shod/personal-devkit"
   license: "MIT"
@@ -27,7 +27,14 @@ provides:
       description: "Append a traceability detection pass to the core analyze command"
       strategy: "append"
 
+    - type: "command"
+      name: "speckit.plan"
+      file: "commands/speckit.plan-attention.md"
+      description: "Append an attention report phase (risk categories and levels → attention.md) to the core plan command"
+      strategy: "append"
+
 tags:
   - "traceability"
   - "intent"
   - "prd"
+  - "risk"

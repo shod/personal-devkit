@@ -2,16 +2,16 @@
 name: speckit-preset
 description: >-
   Install, update, check or remove the shod-speckit Spec Kit preset in the current
-  project. The preset appends an intent/PRD Traceability section to every new spec.md
-  and a traceability pass to /speckit-analyze, without editing core Spec Kit files, so
-  it survives `specify` upgrades. Use when setting up Spec Kit in a project, after
+  project. The preset appends an intent/PRD Traceability section to every new spec.md,
+  a traceability pass to /speckit-analyze and an attention report (attention.md) to
+  /speckit-plan, without editing core Spec Kit files, so it survives `specify` upgrades. Use when setting up Spec Kit in a project, after
   updating the shod-speckit plugin, after `specify integration upgrade`, or when the
   user asks about the traceability preset.
 argument-hint: "[install|status|remove] [--force]"
 allowed-tools: Bash(specify *) Bash(git *) Bash(grep *) Bash(ls *) Bash(cat *) Read AskUserQuestion
 metadata:
   author: shod
-  version: "0.1.0"
+  version: "0.2.0"
   category: speckit-workflow
 ---
 
@@ -68,7 +68,10 @@ Existing `spec.md` files keep their Traceability sections. Only new specs and th
 2. The analyze command in the agent directory must contain the traceability pass:
    `grep -rl "Detection Pass G: Traceability" .claude .agents .github .gemini .cursor 2>/dev/null`
    No match → warn: "analyze command was not re-composed; run `specify integration upgrade <agent> --force`".
-3. Product docs: check whether `CLAUDE.md` (or `AGENTS.md`) contains a "Product context" block.
+3. The plan command in the agent directory must contain the attention report phase:
+   `grep -rl "Additional Phase 2: Attention report" .claude .agents .github .gemini .cursor 2>/dev/null`
+   No match → same warning for the plan command.
+4. Product docs: check whether `CLAUDE.md` (or `AGENTS.md`) contains a "Product context" block.
    Missing → suggest running the `intent` skill of this plugin. Traceability works without it, but the
    agent will not know where the intent and PRD live.
 

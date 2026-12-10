@@ -23,6 +23,11 @@
     "mode": "report",
     "rules": [
       "flutter-kit:flutter-best-practices"
-    ]
+    ],
+    "attention": {
+      "rules": [
+        "flutter-kit:flutter-attention"
+      ]
+    }
   }
 }

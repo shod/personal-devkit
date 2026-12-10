@@ -139,6 +139,7 @@ commit by it. The subject is one line, 72 characters or less.
 | `providers` | object[] | `workflow-kit:review` only | Review skills that phase-runner runs. `[]` = no review. |
 | `autofix` | bool | `false` | `block` mode only. `true`: on CRITICAL findings, an agent fixes them without a question, then CHECKS and REVIEW run again. `false`: phase-runner asks first. |
 | `max_fix_rounds` | int | `2` | The maximum number of fix rounds per phase. After that, phase-runner asks: stop or merge anyway. |
+| `attention` | object | absent | Stack hints for the `shod-speckit:attention-report` skill and the shod-speckit plan report. See `review.attention` below. |
 
 ### What happens on a CRITICAL finding
 
@@ -167,6 +168,37 @@ The plugin must be installed and **enabled** for the project: `enabledPlugins` h
 proposes the `enabledPlugins` entry. It also proposes `extraKnownMarketplaces` for the plugin's
 marketplace, so other machines and CI can install the plugin. It never writes
 `.claude/settings.local.json`.
+
+### `review.attention`
+
+The attention report (shod-speckit) is stack-agnostic. This object gives it the stack knowledge.
+All keys are optional; without the object, the report classifies files by their role.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `rules` | string[] | Stack hint skills: layer globs, generated files, test locations, risk signals. |
+| `layers` | object | Project globs per generic layer (`UI`, `API`, `Domain`, `Data`, `Schema`, `Integrations`, `Config`, `Tests`). Wins over the hint skills. |
+| `risk_paths` | object | Risk category name → globs. Files on these paths always get a full read; a planned change to them is always a finding. |
+| `base` | string | Default diff base branch, for example `"development"`. |
+
+Known hint skills:
+
+| Stack | Skill | Plugin |
+|---|---|---|
+| Laravel | `laravel-kit:laravel-attention` | laravel-kit ≥ 0.3.0 |
+| Flutter | `flutter-kit:flutter-attention` | flutter-kit ≥ 0.3.0 |
+
+Example:
+
+```json
+"attention": {
+  "base": "development",
+  "rules": ["laravel-kit:laravel-attention"],
+  "risk_paths": {
+    "Payments & money": ["backend/app/Services/Payment/**", "backend/app/Http/Controllers/Payment/**"]
+  }
+}
+```
 
 ### `review.providers[]`
 

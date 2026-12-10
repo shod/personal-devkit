@@ -34,6 +34,11 @@
     "mode": "report",
     "rules": [
       "laravel-kit:laravel-review"
-    ]
+    ],
+    "attention": {
+      "rules": [
+        "laravel-kit:laravel-attention"
+      ]
+    }
   }
 }

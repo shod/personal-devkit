@@ -45,6 +45,12 @@
         "skill": "mattpocock-skills:code-review",
         "args": "{base} — spec: {spec_path}"
       }
-    ]
+    ],
+    "attention": {
+      "rules": [
+        "laravel-kit:laravel-attention",
+        "flutter-kit:flutter-attention"
+      ]
+    }
   }
 }
