@@ -8,10 +8,10 @@ description: >-
   updating the shod-speckit plugin, after `specify integration upgrade`, or when the
   user asks about the traceability preset.
 argument-hint: "[install|status|remove] [--force]"
-allowed-tools: Bash(specify *) Bash(git *) Bash(grep *) Bash(ls *) Bash(cat *) Read AskUserQuestion
+allowed-tools: Bash(specify *) Bash(git *) Bash(grep *) Bash(ls *) Bash(cat *) Bash(uv tool dir) Bash(find *) Bash(diff *) Bash(cp *) Read AskUserQuestion
 metadata:
   author: shod
-  version: "0.2.0"
+  version: "0.2.1"
   category: speckit-workflow
 ---
 
@@ -41,6 +41,20 @@ Parse `$ARGUMENTS`:
 4. Read the bundled version from `PRESET_DIR/preset.yml` (`preset.version`).
 5. Read the installed version from `.specify/presets/.registry` (JSON, `presets["shod-speckit"].version`).
    No registry or no entry → not installed.
+6. **Stale core base.** Spec Kit composes the preset on top of the project copies in
+   `.specify/templates/commands/`. `specify integration upgrade` does not refresh them, so after an
+   upgrade they can be older than the CLI. A composed command then loses newer core sections
+   (for example "Mandatory Post-Execution Hooks"). Check it before `install`:
+   1. Find the CLI core: `find "$(uv tool dir)/specify-cli" -type d -path "*specify_cli/core_pack/commands"`.
+      Not found → warn "cannot check the core base" and continue.
+   2. Compare `plan.md` and `analyze.md` there with `.specify/templates/commands/` (`diff -q`).
+   3. Same → continue. Different → STOP before any install step. Report the files and the date of
+      their last commit (`git log -1 --format=%ad --date=short -- <file>`), and the local edits:
+      `git log --format="%h %s" -- .specify/templates/commands/`.
+   4. Ask with AskUserQuestion: "Refresh `.specify/templates/commands/` from the CLI core?"
+      Yes → copy every `*.md` of the core folder into `.specify/templates/commands/`, then continue.
+      A project command that the core no longer ships stays; list it in the report. No → stop.
+   `status` runs the same comparison and only reports it.
 
 ## Step 1: Act
 
@@ -85,6 +99,8 @@ Existing `spec.md` files keep their Traceability sections. Only new specs and th
 
 - `specify integration upgrade <agent>` **stops** with "files modified since installation" because the
   preset re-composed the analyze command. This is expected. Run it with `--force`: Spec Kit re-applies
-  installed presets after the upgrade (verified on 1.1.x). Then run this skill with `status`.
+  installed presets after the upgrade (verified on 1.1.x). Then run this skill with `status`:
+  the upgrade does not refresh `.specify/templates/commands/`, and Step 0.6 finds a stale base
+  (seen on 1.2.4 → 1.4.8).
 - After updating the shod-speckit plugin (`/plugin update shod-speckit`), run this skill with
   `install` in each project to pick up the new preset version.

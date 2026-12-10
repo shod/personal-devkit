@@ -4,6 +4,16 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1]
+
+### Fixed
+
+- **`speckit-preset`: stale core base check** (Step 0.6). `specify integration upgrade` does not
+  refresh `.specify/templates/commands/`, and Spec Kit composes the preset on top of these copies.
+  With old copies, the composed `speckit-plan` lost "Mandatory Post-Execution Hooks" (seen on
+  1.2.4 → 1.4.8). The skill now compares `plan.md` and `analyze.md` with the CLI core, stops on a
+  difference and offers to refresh the copies. `status` reports the comparison.
+
 ## [0.2.0]
 
 ### Added

@@ -61,6 +61,9 @@ Commit `.specify/presets/` and the changed agent files (for Claude: `.claude/ski
 
 ## After upgrading Spec Kit
 
+The upgrade does not refresh `.specify/templates/commands/`, the base of the preset composition.
+`/shod-speckit:speckit-preset` compares them with the CLI core and offers a refresh (0.2.1+).
+
 `specify integration upgrade <agent>` stops with "files modified since installation": the preset
 re-composed the analyze command. This is expected. Run it with `--force`; Spec Kit re-applies
 installed presets afterwards. Then check with `/shod-speckit:speckit-preset status`.
