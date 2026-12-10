@@ -52,3 +52,4 @@ No files are copied into consuming repos → no drift.
 
 See MAPPING.md for what goes where (and the IP note on project-1-authored skills).
 See CHEATSHEET.md for day-to-day plugin commands, scopes, and the sync loop.
+See docs/project-start.md for the runbook to start a new project.
