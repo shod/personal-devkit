@@ -4,6 +4,15 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.2]
+
+### Changed
+
+- **`tiny-fix` triggers on findings fixes.** The description now covers fixes of the findings
+  of a manual test, a quickstart run or a code review ("fix the findings", "fix F-1 and F-3",
+  "исправь найденное"). It also triggers when the `guard-direct-code-edit` hook denies a direct
+  code edit, so the agent does not edit code directly on the feature branch.
+
 ## [0.16.1]
 
 ### Added

@@ -8,7 +8,11 @@ description: >-
   asks for a small fix, a bug fix, a UI tweak, a config change or a small refactor
   (1–5 files, up to 8 tasks), says "tiny fix", "tinyspec", "quick fix", "small task",
   "исправь баг", "мелкая задача", or wants a plan → tasks → implement → review flow
-  without the full specify/plan/tasks chain. Recommends /spec-prepare for large work.
+  without the full specify/plan/tasks chain. Also use it to fix the findings of a manual
+  test, a quickstart run or a code review ("fix the findings", "I agree to fix",
+  "fix F-1 and F-3", "исправь найденное", "почини после review"), and whenever the
+  guard-direct-code-edit hook denies a direct code edit. Do not edit code directly on the
+  feature branch instead. Recommends /spec-prepare for large work.
 argument-hint: "<change or bug description> [--plan-only] [--yes] | --run=<tiny folder or tasks.md> [--yes]"
 allowed-tools: Skill Agent Read Write Edit Grep Glob Bash PowerShell AskUserQuestion TodoWrite TaskStop
 model: opus
