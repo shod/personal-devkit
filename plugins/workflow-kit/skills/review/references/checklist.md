@@ -22,6 +22,8 @@ If two rules conflict, the higher-priority source wins.
 - Error paths work: the code handles failures of the database, the network and external APIs.
 - No off-by-one errors in loops, ranges and pagination.
 - No race conditions: two parallel requests cannot corrupt data.
+- An async method that two callers can start at the same time is _single-flight_: the second
+  caller gets the same in-flight result, or a guard stops the second run.
 - Transactions wrap writes that must succeed or fail together.
 - Time zones and dates are correct.
 - Money uses an exact type, not a float.
@@ -48,6 +50,9 @@ If two rules conflict, the higher-priority source wins.
 
 - Tests check behavior, not implementation details.
 - Assertions check real values. A test that only checks "no exception" or "status 200" is weak.
+- Each new test goes red when the code it guards is broken. Check this for each test of a
+  requirement: if the assertion also holds for the wrong code (a fake that hides the path,
+  a value that is always true, a setup that never reaches the branch), report a WARNING.
 - No test was weakened, skipped or deleted to make it pass.
 - Tests cover the error paths, not only the happy path.
 - Tests do not depend on order, time or external services without a fake.

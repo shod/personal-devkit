@@ -61,6 +61,8 @@ Stack rules come from other skills, listed in `.claude-project.json` → `review
 4. Read `.claude-project.json` → `review.rules`, if it exists.
    For each entry, call the **Skill tool** with that skill name to load its rules.
    If a rules skill is not installed, write `Rules not loaded: <name>` in the report and continue.
+   Apply only the skills named in `review.rules`. A skill with a similar name can describe
+   another project, so write its name in `Rules not loaded` as a hint and do not load it.
 5. Read the project standards files, if they exist: `CLAUDE.md`, `AGENTS.md`,
    `CODING_STANDARDS.md`, `CONTRIBUTING.md`.
 
@@ -97,7 +99,7 @@ phase-runner reads this line. Do not change its format.
 
 | Level | Meaning | Action |
 |-------|---------|--------|
-| CRITICAL | A bug, a security hole, data loss, or a feature that does not do what the spec says | Must fix before merge |
+| CRITICAL | A bug, a security hole, data loss, or a feature that does not do what the spec says. Also wrong behavior that a user reaches in normal use: lost input, a silent failure, a wrong time or a wrong amount, a stuck screen | Must fix before merge |
 | WARNING | A probable problem or a clear violation of project rules | Fix soon |
 | INFO | An improvement or a possible problem | Optional |
 

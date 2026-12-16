@@ -37,6 +37,13 @@ renders state and collects input.
 - Keep state objects immutable; expose read-only views to widgets. Prefer a
   single source of truth per screen. (Pick one of Riverpod / Bloc for the repo and
   stay consistent — do not mix paradigms across features.)
+- **Async methods are _single-flight_.** A method that two callers can start at the
+  same time (token refresh, `ensureToken()`, sign-out on 401, queue flush, completion
+  submit) keeps the in-flight `Future` and returns it to the second caller, or a guard
+  flag stops the second run. Prove it: call the method twice without `await` between
+  the calls and assert one side effect.
+- **Time comes from the injected clock.** Read `now` through the project clock
+  provider, never `DateTime.now()` in feature code, so tests control time.
 
 ## Layout: survives long text and font scale
 - **Size from the text, not from a character count.** Never `width = digits * 22.0`
@@ -87,3 +94,5 @@ renders state and collects input.
 - [ ] Loading always settles; empty is not the same state as failed; failure shows message + retry
 - [ ] No raw SDK/server error string shown to the user - localized key only
 - [ ] E2E written with Patrol; external services faked
+- [ ] Async methods with two possible callers are single-flight, with a test of two parallel calls
+- [ ] No `DateTime.now()` outside the clock; tests inject a fixed clock

@@ -4,6 +4,23 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0]
+
+### Changed
+
+- **`review`: stricter CRITICAL.** Wrong behavior that a user reaches in normal use (lost
+  input, a silent failure, a wrong time or amount, a stuck screen) is now CRITICAL, so
+  `review.autofix` fixes it before the merge.
+- **`review`: only the configured rules.** The review applies only the skills named in
+  `review.rules`. It does not load a skill with a similar name, which can describe another
+  project.
+- **Review checklist.** Test quality: each new test must go red when the code it guards is
+  broken. Correctness: async methods with two possible callers are single-flight.
+- **`phase-runner` final report** shows `⚠ Rules not loaded` when a review ran without its
+  stack rules.
+- **`project-setup`** counts a project-scope plugin install only for its own `projectPath`,
+  checks that the skill of each `review.rules` entry exists, and gives the install command.
+
 ## [0.16.2]
 
 ### Changed

@@ -757,6 +757,7 @@ Print the task summary table:
 - **tokens** — parse `subagent_tokens` from the coder result's `<usage>` block. The commit script uses no tokens.
 - **Phase checks line** — one entry per check key, reported **ONCE** for the whole phase (not per task), taken from the `task-git --phase-action=CHECKS` output at Step 7.5. Per-task rows no longer carry per-task check marks (checks were deferred).
 - **Phase review line** — from Step 7.5 item 1.5. Counts come from the `REVIEW_RESULT:` line of each report file. Providers without that line show only the report path. Show `off` when `review.mode = off`.
+- **Review rules line** — read the `**Rules not loaded**:` line of each report file. If it is not `none`, add `⚠ Rules not loaded: {value}. Fix review.rules: /project-setup --section=review` under the phase review line. The review then ran without the stack rules.
 - **Phase squash line** — the `squash-commits --scope=phase` output from Step 7.5 item 3.
 - **Phase merge line** — the single `--ff-only` merge from Step 7.5 item 4.
 - **tasks.md marks line** — the marks commit from Step 7.5 item 2 is part of the phase commit after the squash. If `git status --short -- {$TASKS_PATH}` is still dirty, report `✗ NOT COMMITTED` here — this is a data-loss condition, not a cosmetic gap, so surface it in the report instead of letting it be discovered a phase later.

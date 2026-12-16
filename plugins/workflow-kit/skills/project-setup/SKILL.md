@@ -198,7 +198,16 @@ difference.
    - Enabled: `enabledPlugins["<plugin>@<marketplace>"]` is `true` in `.claude/settings.local.json`,
      or else in `.claude/settings.json`, or else in `~/.claude/settings.json`.
      The first file that has the key wins.
-   - Not installed → `info`: "install `<plugin>`; review writes `Rules not loaded` until then".
+   - Installed for this project: an entry with `"scope": "user"`, or with `"scope": "project"`
+     or `"local"` and a `projectPath` equal to this project (case-insensitive). An entry for
+     another `projectPath` does not count.
+   - The skill exists: `<installPath>/skills/<skill>/SKILL.md` exists. If it does not, the
+     rule name is wrong → `change` the rule. Propose the installed plugin whose `skills/`
+     folder has `<skill>`, and read its `description` first: a skill for another project
+     does not fit.
+   - Not installed for this project → `info`: "install `<plugin>`:
+     `claude plugin install <plugin>@<marketplace> --scope project`. Review writes
+     `Rules not loaded` until then".
    - `.claude/settings.local.json` has the key with `false` → `info`:
      "`settings.local.json` disables `<plugin>`. It wins over `settings.json`. Remove the key
      yourself." Do not change `settings.local.json`: it is a personal file. Do not propose an
