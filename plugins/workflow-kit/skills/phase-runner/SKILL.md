@@ -135,12 +135,13 @@ Do this once per run, before Step 1.5. The format is in the `project-setup` skil
    - the check list is empty (no `checks` and none of `pint`, `phpstan`, `test`) → `⚠ no checks configured — CHECKS will ask before the merge`
    - no `review` → `ℹ review: defaults (mode=report, workflow-kit:review). Configure: /project-setup --section=review`
    - no `review.rules` (or `[]`) while `review.mode` is not `off` → `ℹ review: no stack rules — only the general checklist. Configure: /project-setup --section=review`
+   - `checks_fix.autofix` is not a bool, or `checks_fix.max_fix_rounds` is not an integer ≥ 0 → `⚠ checks_fix: invalid value — using defaults (autofix=false, max_fix_rounds=2)`
 
 ### Step 1.5: Multi-phase loop
 
 If `$PHASES` has more than one entry, run Steps 2–8 **for each phase in order**, fully completing one phase (CHECKS + MERGE + marking `[x]`) before starting the next. Resolve `$TASKS_PATH` once (Step 2) and reuse it for all phases. Each phase gets its own `PHASE_BRANCH`.
 
-Stop the whole run (do not start the remaining phases) if a phase ends with an INCOMPLETE task, a CHECKS failure, a REVIEW stop (`mode = block`), or a merge conflict — report which phases completed and which were not attempted. A phase that is already fully `[x]` is skipped and does not stop the loop.
+Stop the whole run (do not start the remaining phases) if a phase ends with an INCOMPLETE task, a CHECKS stop (a failure that CHECKS FIX did not fix), a REVIEW stop (`mode = block`), or a merge conflict — report which phases completed and which were not attempted. A phase that is already fully `[x]` is skipped and does not stop the loop.
 
 After the last phase, print one combined final report (Step 8) with a per-phase section.
 
@@ -232,6 +233,7 @@ order. Manual tasks (Step 4.5) are listed separately as `⊘ MANUAL`. Show:
     3. {T011} — task-coder → commit script
     4. {T012} — task-coder → commit script
     5. CHECKS: {check list, e.g. pint → phpstan → test} (ONCE)
+       Checks fix: {auto, max {checks_fix.max_fix_rounds} rounds | ask}
     6. REVIEW: {review providers | off} (ONCE)
     7. Squash {PHASE_BRANCH} → 1 commit, merge → {current_branch} (--ff-only, ONCE)
 ═══════════════════════════════════════════════════
@@ -245,6 +247,9 @@ Tasks carrying a `[P]` marker **must** be annotated `[P in tasks.md — running 
 - Otherwise (a single phase, no flag) → ask for confirmation via **AskUserQuestion** before starting.
 
 `AUTO_CONFIRM` suppresses only this start-of-phase prompt. It never suppresses the **STOP** points (errors, INCOMPLETE tasks, failed CHECKS, REVIEW stops in `block` mode, merge conflicts, ambiguous spec at Step 2d) — those still halt and ask.
+A failed CHECKS run still stops, unless `checks_fix.autofix` is `true`. Then CHECKS FIX
+(Step 7.5 item 1.1) starts without a question, up to `checks_fix.max_fix_rounds` rounds.
+`review.autofix` does the same for CRITICAL review findings (item 1.6).
 
 ### Step 5.5: Pre-flight git health + resolve the feature branch & phase-branch naming
 
@@ -524,8 +529,6 @@ the merge exactly once.
      AskUserQuestion (also when AUTO_CONFIRM = true): "Continue without checks" or "Stop —
      I add `checks` (/project-setup)". On "Continue", write `Checks: none ⚠` in the final report.
    - **Never run the full suite yourself in the foreground from the host** when a `:bg` command exists — not even to "double-check" CHECKS. The host-side exec client can be killed for low memory, losing the output and leaving an orphaned run in the container.
-   - On any failure (a check exits non-zero or reports errors or failed tests) the skill **STOPs** and leaves `PHASE_BRANCH` **unmerged**. When this happens → **STOP**, surface the failure to the user, and do **not** merge or mark any task `[x]`.
-   - **Baseline-red is not a regression** (see Rules): if a failing test was already red on `{current_branch}` before the phase, it is not this phase's regression — note it as pre-existing rather than blocking the merge or weakening the assertion.
    - **The PASS/FAIL verdict for every check MUST come from `task-git`'s own direct
      parsing of each command's raw stdout/stderr — never from a subagent's prose summary.**
      `task-git` runs each `commands.{key}` itself (Bash/PowerShell,
@@ -534,6 +537,112 @@ the merge exactly once.
      hop instead (e.g. a future refactor delegates CHECKS to a subagent), phase-runner MUST NOT
      accept that agent's "tests passed" / "completed successfully" claim as sufficient — see
      "Never trust agent prose for pass/fail" in Rules.
+   - On any failure (a check exits non-zero or reports errors or failed tests) the skill **STOPs** and leaves `PHASE_BRANCH` **unmerged**. Do **not** merge or mark any task `[x]`.
+     Then decide the next action:
+     1. Print the failed check names and the raw failure lines.
+     2. **Hard STOP** (no question, no fix) when the failure is one of these:
+        - a git error or a config error (invalid `.claude-project.json`, the wrong branch,
+          a dirty working tree);
+        - a missing command (`checks references a missing command: {key}`).
+        Print the reason and **STOP** the run.
+     3. **Separate the baseline-red failures** (see "Baseline-red is not a regression" in Rules).
+        - A failure in a file that the phase changed
+          (`git diff --name-only {current_branch}...{PHASE_BRANCH}`) is a phase failure.
+        - For a failure in another file, check the baseline. Check out `{current_branch}`.
+          Run the same check for that file or test only (`commands.test:filter` for a test).
+          Check out `PHASE_BRANCH` again.
+        - Red on `{current_branch}` → baseline-red. Otherwise → a phase failure.
+          If you cannot run that check alone, treat the failure as a phase failure.
+        - Write each baseline-red failure as `pre-existing` in the report. Never send it to
+          the fix agent. Never weaken its assertion to force green.
+        - Only baseline-red failures are left → **Hard STOP** (no question, no fix). Print
+          them as pre-existing and **STOP** the run.
+     4. If `checks_fix.autofix` is `true` and `CHECKS_FIX_ROUND < checks_fix.max_fix_rounds`
+        → go to item 1.1 without a question.
+     5. If `checks_fix.autofix` is not `true` and `CHECKS_FIX_ROUND < checks_fix.max_fix_rounds`
+        → ask the user with AskUserQuestion (also when AUTO_CONFIRM = true):
+        - "Fix automatically" → go to item 1.1.
+        - "Stop — I fix it myself" → **STOP** the run. Do not mark, squash or merge.
+          Print: "Fix on `{PHASE_BRANCH}`, commit, `git checkout {current_branch}`, then run
+          `/phase-runner {N}` again. The run resumes from the phase branch."
+     6. If `CHECKS_FIX_ROUND` is `checks_fix.max_fix_rounds` → do not start another round.
+        **STOP** the run. Print the remaining failures and the "Stop — I fix it myself" text
+        from item 5. Do not ask: no other choice exists.
+     ⚠ Never offer "Merge anyway" for CHECKS. A phase with red checks never merges.
+   - Settings: `checks_fix.autofix` (default `false`), `checks_fix.max_fix_rounds` (default `2`).
+     `CHECKS_FIX_ROUND` starts at `0` for each phase. All CHECKS runs of the phase use the
+     same counter, also the runs after a review fix (item 1.6).
+
+1.1. **CHECKS FIX** — fix the failed checks automatically.
+
+   ⚠ The fix agent can make a wrong fix, for example weaken a test or silence an analyzer
+   error. The verdict always comes from a new CHECKS run, never from the agent's report.
+
+   1. Increase `CHECKS_FIX_ROUND` by 1.
+   2. Collect the phase failures from the raw output of the failed CHECKS run:
+      - the check key and its command;
+      - the raw failure lines: file, line, message;
+      - for a failed test: the test name and the assertion message;
+      - the summary line of the tool (for example `[ERROR] Found 10 errors`).
+      Copy the lines as they are. Do not write them in your own words.
+      Do not send baseline-red failures.
+   3. Make sure that you are on `PHASE_BRANCH` and the working tree is clean.
+   4. Start one fix agent:
+      ```
+      Agent(
+        subagent_type: "general-purpose",
+        model: "sonnet",
+        description: "Phase {N} checks fix, round {CHECKS_FIX_ROUND}",
+        prompt: "You are on branch {PHASE_BRANCH} in {cwd}. The phase CHECKS failed.
+                 Fix ONLY these check failures:\n{failures}\n
+                 Rules:
+                 - Change only the files named in the failures and their tests. For a failed
+                   test, you may also change the phase code that the test covers (a file in
+                   git diff --name-only {current_branch}...HEAD).
+                 - Fix the cause in the code. Do NOT weaken, skip or delete tests or
+                   assertions. You may add tests.
+                 - Do NOT silence a check. Do not add @phpstan-ignore comments, PHPStan
+                   baseline entries, '// ignore:' or '// ignore_for_file:' comments, or the
+                   same markers of other tools (@ts-ignore, eslint-disable, '# type: ignore',
+                   '# noqa').
+                 - Do NOT add inline @var overrides. Do NOT add casts only to silence an
+                   error. Do NOT widen types (for example to mixed, dynamic or Object?).
+                 - Do NOT change the check configuration (phpstan.neon, the PHPStan
+                   baseline, analysis_options.yaml, lint or test config), tasks.md, the
+                   review reports or .claude-project.json.
+                 - Use the commands from .claude-project.json commands.*; never hand-write
+                   docker compose commands.
+                 - Run the failed checks again before the commit. If commands.{K}:bg exists,
+                   do not run commands.{K} in the foreground; run only the failed tests with
+                   commands.test:filter.
+                 - If commands.test:guard exists, run it before the commit; it must be green.
+                 - If a failure does not come from the phase code, or you cannot fix it
+                   without breaking a rule above, do not change code for it; explain why in
+                   your report.
+                 - Commit once on {PHASE_BRANCH}:
+                   git commit -m \"fix(phase-{N}): checks findings (round {CHECKS_FIX_ROUND})\"
+                 - Do NOT merge, rebase, squash or push.
+                 Return: the list of failures with 'fixed' or 'not fixed' and why."
+      )
+      ```
+   5. Check the result yourself:
+      - `git log -1 --format=%s` on `PHASE_BRANCH` must be the
+        `fix(phase-{N}): checks findings (round {CHECKS_FIX_ROUND})` commit, and
+        `git show --stat HEAD` must show changed files.
+      - No commit, or no changed files → print the agent report. **STOP** the run. Print the
+        "Stop — I fix it myself" text from item 1.
+      - Read the added lines of `git show HEAD`. Look for the silencing markers of the agent
+        rules (`@phpstan-ignore`, `// ignore:`, `ignore_for_file`, `@ts-ignore`,
+        `eslint-disable`, `type: ignore`, `noqa`). Also look for changes to `phpstan.neon`,
+        a PHPStan baseline file or `analysis_options.yaml`.
+        A match → **STOP** the run. Show the lines. Do not run CHECKS again.
+   6. Run item 1 (**CHECKS**) again in full, yourself. Do not run only the failed checks.
+      The verdict comes only from the raw output of this new run. See "Never trust agent
+      prose for pass/fail" in Rules.
+      - Pass → continue at the step that ran item 1: item 1.5 (REVIEW), or item 1.6 step 7
+        after a review fix.
+      - Fail → apply the failure rules of item 1 again. They start the next round, ask the
+        user, or STOP.
 
 1.5. **REVIEW** — run the AI code review once for the whole phase. Do this only after CHECKS pass.
 
@@ -663,7 +772,8 @@ the merge exactly once.
       - The agent reported task conflicts → print each one:
         `⚠ {TASK_ID} conflicts with the fix: {invariant} — {conflict}`. Keep them for the phase
         report. Do not stop for them; the user decides before the later phase starts.
-   6. Run item 1 (**CHECKS**) again on the whole phase. On failure → **STOP**, as in item 1.
+   6. Run item 1 (**CHECKS**) again on the whole phase. On failure → apply the failure rules
+      of item 1. CHECKS FIX (item 1.1) can run. When CHECKS pass, continue with step 7.
    7. Run item 1.5 (**REVIEW**) again. The new reports replace the old files; the old versions
       stay in git history. Then apply **Decide** again.
    8. After `review.max_fix_rounds` rounds with CRITICAL findings left → do not start another
@@ -739,6 +849,7 @@ Print the task summary table:
   ✗ T029  — INCOMPLETE: no changes
   ───────────────────────────────────────────────
   Phase checks (ONCE):   {key}: ✓ (auto-fixed)   {key}: ✓   {key}: ✓ (bg)   {or: none ⚠}
+  Checks fixes:          {n} round(s) → {first failure} → {result}   ← only when CHECKS_FIX_ROUND > 0
   Phase review (ONCE):   {off | mode=report|block}
                          {skill}: C{n} W{n} I{n} → {report path}   (one line per provider, or ✗ error)
   Phase squash:          {M} commits → 1   {short SHA} feat(phase-{N}): {PHASE_TITLE}
@@ -755,7 +866,12 @@ Print the task summary table:
 - **timing** — the duration from the `TIME` line of the commit script (Step 7 item 6); format as `Xm Ys`.
 - **commit and lines** — the short SHA from the `COMMIT` line, `+ins -del` from the `TIME` line.
 - **tokens** — parse `subagent_tokens` from the coder result's `<usage>` block. The commit script uses no tokens.
-- **Phase checks line** — one entry per check key, reported **ONCE** for the whole phase (not per task), taken from the `task-git --phase-action=CHECKS` output at Step 7.5. Per-task rows no longer carry per-task check marks (checks were deferred).
+- **Phase checks line** — one entry per check key, reported **ONCE** for the whole phase (not per task), taken from the `task-git --phase-action=CHECKS` output at Step 7.5. Per-task rows no longer carry per-task check marks (checks were deferred). After CHECKS FIX rounds, show the result of the last CHECKS run. Add each baseline-red failure as `{key}: pre-existing — {failure}`.
+- **Checks fixes line** — add it when `CHECKS_FIX_ROUND > 0` (Step 7.5 item 1.1):
+  `Checks fixes: {CHECKS_FIX_ROUND} round(s) → {first failure} → {result}`.
+  `{first failure}` is the failed checks of the first CHECKS run with their counts, for
+  example `phpstan: 10 errors, flutter:analyze: 1 issue`. `{result}` is `✓ green`, or
+  `✗ still red: {failed checks}` when the run stopped.
 - **Phase review line** — from Step 7.5 item 1.5. Counts come from the `REVIEW_RESULT:` line of each report file. Providers without that line show only the report path. Show `off` when `review.mode = off`.
 - **Review rules line** — read the `**Rules not loaded**:` line of each report file. If it is not `none`, add `⚠ Rules not loaded: {value}. Fix review.rules: /project-setup --section=review` under the phase review line. The review then ran without the stack rules.
 - **Phase squash line** — the `squash-commits --scope=phase` output from Step 7.5 item 3.
@@ -780,7 +896,7 @@ Then print the orchestrator-level tools report:
     Grep:              {N} call(s)
     Edit:              {N} call(s)
     Bash:              {N} call(s)
-    Agent:             {N} call(s)   (task-coder: {n}, review: {n}, fix: {n})
+    Agent:             {N} call(s)   (task-coder: {n}, review: {n}, fix: {n}, checks fix: {n})
     Skill:             {N} call(s)
     AskUserQuestion:   {N} call(s)
 
@@ -832,7 +948,7 @@ into `main` (or the project default branch). If not, skip it.
 
 Applies to **every** step in this skill that gates a commit, a merge, a `[x]` mark, or a
 "phase complete" report on a test/lint/build/verification outcome — Step 7 (tasks),
-Step 7.5 (phase CHECKS and REVIEW), and the final report (Step 8). Concretely:
+Step 7.5 (phase CHECKS, CHECKS FIX and REVIEW), and the final report (Step 8). Concretely:
 
 1. **The pass/fail verdict for any test/lint/build/CHECKS step MUST be established by
    directly parsing the raw stdout/stderr of the command** — grep/match the tool's own
@@ -883,6 +999,7 @@ Step 7.5 (phase CHECKS and REVIEW), and the final report (Step 8). Concretely:
 - Phase branch lifecycle (CREATE / CHECKS / MERGE) → `task-git --scope=phase` via the **Skill tool**.
 - One commit per phase → `squash-commits --scope=phase` via the **Skill tool**.
 - Review → `general-purpose` agents per provider; review fix → one `general-purpose` agent (Step 7.5 items 1.5, 1.6).
+- Checks fix → one `general-purpose` agent (Sonnet) per round (Step 7.5 item 1.1). phase-runner runs CHECKS again itself.
 - Task verification → `scripts/verify-task.{sh,ps1}` via **Bash/PowerShell**; read the exit code, do not re-derive the verdict from git output.
 - **Do NOT use** the Skill tool for `task-coder` — use only the Agent tool.
 - Agents never start other agents. phase-runner starts every agent itself.
@@ -929,11 +1046,12 @@ related-files list. The criteria are unchanged; only the mechanism is.
 
 ### Stopping on errors
 - Error or incomplete result in a task → **STOP**, do not run the next task automatically
-- Phase CHECKS failure (Step 7.5) → **STOP**, leave `PHASE_BRANCH` unmerged, do not mark any task `[x]`
+- Phase CHECKS failure (Step 7.5) → leave `PHASE_BRANCH` unmerged, do not mark any task `[x]`. Then follow the failure rules of Step 7.5 item 1: CHECKS FIX, a question, or **STOP**. Never merge red checks.
 - Exception: task already `[x]` — not an error, skip silently
 
 ### Baseline-red is not a regression
 - A failing test/assertion that is **already red on `{current_branch}` before the task runs** is NOT that task's regression. If a red test appears, confirm (e.g. check the baseline on `{current_branch}`) whether the failure pre-exists. If it does, note it as pre-existing and attribute it to the task that is supposed to fix it (per tasks.md dependencies) — do not block the current task or weaken the assertion to force green. (Example from a past run: a TDD query-count assertion was red by design until the unification task turned it green; it was a false "N+1" alarm, not a regression.)
+- In phase CHECKS, a baseline-red failure never goes to the CHECKS FIX agent. If only baseline-red failures are left, phase-runner STOPs without a question (Step 7.5 item 1).
 
 ### Language
 - All user-facing communication — **English**
