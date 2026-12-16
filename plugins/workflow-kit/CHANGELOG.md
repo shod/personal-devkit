@@ -4,6 +4,39 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0]
+
+### Added
+
+- **`premerge` skill** — one page verdict before a merge. It runs the project checks, the
+  review and the attention report on the current branch, adds git facts (conflicts with base,
+  unpushed commits, open tasks) and writes `premerge.md` with a fixed-rule verdict: READY,
+  READY_WITH_ATTENTION or NOT_READY. It reports only and never commits or merges.
+- **`phase-runner`: automatic fix of failed CHECKS** (Step 7.5 item 1.1 CHECKS FIX). On a
+  failed phase CHECKS run, one Sonnet agent fixes the failures on the phase branch and commits
+  `fix(phase-N): checks findings (round R)`. phase-runner then checks the commit, looks for
+  ignore markers in it, and runs CHECKS again itself. The verdict comes only from the raw
+  output of the new run. The agent must fix the cause: no weaker tests, no ignore comments or
+  baseline entries, no casts or `@var` overrides only to silence an error, no wider types, no
+  changes to the check configuration.
+- **`.claude-project.json`: `checks_fix`** — a new top-level object next to `checks`:
+  `{ "autofix": true|false, "max_fix_rounds": 2 }`. `autofix: true` starts CHECKS FIX without
+  a question, also with `--auto`. `autofix: false` (default) asks: "Fix automatically" or
+  "Stop — I fix it myself". `checks` stays a plain list, so old configs stay valid.
+
+### Changed
+
+- **`phase-runner` CHECKS failure flow.** Git or config errors, a missing command, an empty
+  check list and baseline-red failures still STOP without a fix. Baseline-red failures never
+  go to the fix agent. After `max_fix_rounds` rounds with red checks, the run STOPs. A phase
+  with red checks never merges: CHECKS has no "merge anyway" choice.
+- **`phase-runner` review fix.** A CHECKS failure after a review fix (item 1.6) follows the
+  same CHECKS failure flow. All CHECKS runs of a phase share one fix-round counter.
+- **`phase-runner` plan and final report** show the checks fix setting and a
+  `Checks fixes: N round(s) → {first failure} → {result}` line.
+- **`project-setup`** documents `checks_fix` in `references/schema.md` and offers it in the
+  `checks` section (as a change with its own yes).
+
 ## [0.17.0]
 
 ### Changed

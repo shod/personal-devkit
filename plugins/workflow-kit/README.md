@@ -22,6 +22,9 @@ Framework-agnostic dev workflow skills + workflow agents.
 - **squash-commits** — squash a branch into one commit vs a base; `--scope=phase` makes one commit per phase (used by phase-runner)
 - **git-cleanup** — remove merged `task/*`, `phase/*`, `worktree-*` branches and worktrees (plan first, never force; git commands run in `chore-runner`)
 - **project-setup** — create or update `.claude-project.json` as a wizard by sections (paths → commands → checks → review → commit). Detects the stack and mise tasks, adds missing keys, finds problems in existing keys (check-only formatters, empty review rules, disabled review plugins), writes after a yes; each change of an existing key needs its own yes. `--section=<name>` runs one section, `--check` reports only
+- **premerge** — one page verdict before a merge: runs the checks, the review and the attention
+  report, adds git facts, writes `premerge.md` with READY / READY_WITH_ATTENTION / NOT_READY.
+  Reports only, never commits or merges
 - **hand-off** — save a session snapshot into `specs/<feature>/handoffs/` (active feature or by name)
 - spec-kit OVERLAY (yours, not upstream): **graphify-spec-context**,
   **sh-speckit-archive**, **sdd-archive**, **spec-prepare** (runs
@@ -41,6 +44,12 @@ Framework-agnostic dev workflow skills + workflow agents.
 - `checks` (recommended) — the `commands` keys that phase CHECKS runs, in order, for any
   stack: `"checks": ["format", "lint", "typecheck", "test"]`. Without it, the legacy list
   `pint` → `phpstan` (changed files) → `test` is used (only keys that exist).
+- `checks_fix` (optional) — what phase-runner does when CHECKS fail:
+  `"checks_fix": { "autofix": true, "max_fix_rounds": 2 }`.
+  - `autofix: true`: an agent fixes the failed checks without a question, then CHECKS run
+    again, up to `max_fix_rounds` (default 2). Default `false`: phase-runner asks first.
+  - Git or config errors, a missing command and baseline-red failures always STOP. Red checks
+    never merge.
 - `review` (optional) — the phase review step. Without it, phase-runner runs
   `workflow-kit:review` in `report` mode:
   ```json

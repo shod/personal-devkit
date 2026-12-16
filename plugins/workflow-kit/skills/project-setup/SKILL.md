@@ -7,7 +7,8 @@ description: >-
   detects the stack (Laravel, Flutter, Python, Node, monorepo, mise tasks), and shows one
   proposal per section. It adds missing keys and also finds problems in existing keys
   (a check-only formatter in `checks`, an empty `review.rules`, a review plugin that is not
-  enabled, a path that does not exist). It writes only after a yes; each change of an
+  enabled, a path that does not exist). It also offers `checks_fix` (automatic fix of
+  failed checks). It writes only after a yes; each change of an
   existing key needs its own yes. Use when the user says "setup project",
   "create .claude-project.json", "configure checks", "configure review", "set paths",
   or when phase-runner reports that the config is missing. Use --check to report only,
@@ -152,7 +153,8 @@ A finding is one of:
 
 ### Section `checks`
 
-`checks` is the list of `commands` keys that phase CHECKS runs. A formatter in `checks` must
+`checks` is the list of `commands` keys that phase CHECKS runs. `checks_fix` is a separate
+top-level object (item 6). A formatter in `checks` must
 **fix** files: phase-runner commits its changes. A check-only formatter fails the phase on any
 difference.
 
@@ -183,6 +185,17 @@ difference.
 4. Wrong order (tests before the formatter) → `change` with the right order.
 5. A test suite in Docker without `test:bg` → `info`: "add `test:bg` and `test:bg:wait` to run
    it in the background".
+6. `checks_fix` (top-level object, see schema.md). It tells phase-runner what to do when CHECKS
+   fail. Without it, phase-runner asks before each fix round.
+   - `checks_fix` missing and `checks` is not `[]` → propose
+     `"checks_fix": { "autofix": true, "max_fix_rounds": 2 }`. Show it as a `change`, not an
+     `add`: it changes what phase-runner does on a failure, so it needs its own yes.
+     Reason line: "phase-runner fixes failed checks with an agent, without a question, up to
+     2 rounds. Red checks never merge."
+   - `autofix` is not a bool, or `max_fix_rounds` is not an integer ≥ 0 → `change` to the
+     default value of that key (`false`, `2`).
+   - `checks_fix` exists with valid values → nothing. Do not change the user's choice.
+   - With `--check`, the summary shows these findings. Nothing is written.
 
 ### Section `review`
 

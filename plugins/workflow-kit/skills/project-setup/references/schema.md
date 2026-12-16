@@ -15,6 +15,7 @@ An old `feature_branch` key is ignored.
 | `paths` | object | **yes** for phase-runner | Folders and branch prefixes. |
 | `commands` | object | **yes** for phase-runner | Shell commands that agents run. Agents never write Docker or test commands by hand. |
 | `checks` | string[] | recommended | The `commands` keys that phase CHECKS runs, in order. |
+| `checks_fix` | object | no | What phase-runner does when CHECKS fail: fix automatically or ask. |
 | `review` | object | no | Phase review settings. |
 | `commit` | object | no | Commit settings for `task-git` and the task commit script (`scripts/task-commit.sh`). |
 
@@ -75,6 +76,41 @@ Put fast checks first (formatter, linter), the test suite last.
 Note: a formatter in `checks` must **fix** files, not only check them
 (`dart format lib test`, `ruff format .`, `pint`), so its changes get committed.
 A check-only formatter (`ruff format --check`) fails the phase on any difference.
+
+## `checks_fix`
+
+What phase-runner does when a CHECKS run fails. The object is separate from `checks`, so
+`checks` stays a plain list and old configs stay valid.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `autofix` | bool | `false` | `true`: on failed checks, an agent fixes them without a question, then CHECKS run again. `false`: phase-runner asks first: fix automatically, or stop and fix by hand. |
+| `max_fix_rounds` | int | `2` | The maximum number of checks fix rounds per phase. After that, phase-runner STOPs. |
+
+```json
+"checks": ["pint", "phpstan:changed", "test"],
+"checks_fix": { "autofix": true, "max_fix_rounds": 2 }
+```
+
+### What happens when CHECKS fail
+
+| Failure | Result |
+|---|---|
+| A git or config error, a missing command | STOP. No question, no fix. |
+| Only baseline-red failures (already red on the feature branch) | STOP. No question, no fix. phase-runner reports them as pre-existing. |
+| A failure from the phase code, `autofix: true` | An agent fixes it, up to `max_fix_rounds`. Then CHECKS run again. |
+| A failure from the phase code, `autofix: false` | Choice: fix automatically (up to `max_fix_rounds`), or stop and fix by hand. |
+| Still red after `max_fix_rounds` | STOP. Fix by hand. |
+
+A phase with red checks never merges. There is no "merge anyway" choice for CHECKS.
+
+The fix agent must fix the cause. It must not weaken or skip tests, add ignore comments or
+baseline entries, add casts or `@var` overrides only to silence an error, widen types, or
+change the check configuration. phase-runner checks the fix commit for ignore markers. The
+verdict always comes from a new CHECKS run, never from the agent's report.
+
+After "stop and fix by hand": commit the fix on the phase branch, check out the feature branch,
+and run `/phase-runner N` again. The run finds the phase branch and runs CHECKS again.
 
 ## `commit`
 
@@ -140,6 +176,8 @@ commit by it. The subject is one line, 72 characters or less.
 | `autofix` | bool | `false` | `block` mode only. `true`: on CRITICAL findings, an agent fixes them without a question, then CHECKS and REVIEW run again. `false`: phase-runner asks first. |
 | `max_fix_rounds` | int | `2` | The maximum number of fix rounds per phase. After that, phase-runner asks: stop or merge anyway. |
 | `attention` | object | absent | Stack hints for the `shod-speckit:attention-report` skill and the shod-speckit plan report. See `review.attention` below. |
+
+`review.autofix` covers only CRITICAL review findings. For failed CHECKS, use `checks_fix` (above).
 
 ### What happens on a CRITICAL finding
 
