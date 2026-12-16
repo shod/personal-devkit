@@ -11,7 +11,7 @@ argument-hint: "[--base=<branch>] [--feature-dir=<path>] [--skip-review] [--skip
 allowed-tools: Bash Read Write Glob Grep Skill
 metadata:
   author: olegs
-  version: "1.0"
+  version: "1.1"
   category: quality
 model: sonnet
 ---
@@ -35,8 +35,8 @@ Parse `$ARGUMENTS`:
 - `--base=<branch>` — the branch that you merge into. Default: `.claude-project.json` →
   `review.attention.base`; else the first branch that exists of `development`, `develop`,
   `main`, `master`.
-- `--feature-dir=<path>` — the folder with `spec.md` and `tasks.md`. Default: `feature_directory`
-  of `.specify/feature.json`.
+- `--feature-dir=<path>` — the folder with `spec.md` and `tasks.md`. Default: found from the diff
+  (see Step 1, item 5). `.specify/feature.json` is only the fallback.
 - `--skip-review` — do not run the review.
 - `--skip-attention` — do not run the attention report.
 
@@ -46,8 +46,26 @@ Parse `$ARGUMENTS`:
 2. `CURRENT = git branch --show-current`. Empty (detached HEAD) → **STOP**: `premerge: detached HEAD`.
 3. Resolve `BASE` (see Arguments). `git rev-parse --verify <BASE>` fails → **STOP**: `premerge: bad base <BASE>`.
 4. `CURRENT` equals `BASE` → **STOP**: `premerge: you are on the base branch, nothing to merge`.
-5. Resolve `FEATURE_DIR`. No folder → continue, and print the page in chat instead of a file.
-6. Tell the user: `Premerge: <CURRENT> -> <BASE>, feature <FEATURE_DIR or none>`.
+5. Resolve `FEATURE_DIR` and `SPEC_FILE`. `.specify/feature.json` can be old, so the diff decides first:
+   1. `--feature-dir` is given → use it. Go to item 6.
+   2. Run `git diff --name-only <BASE>...HEAD`. Take the paths that start with `specs/`.
+      Ignore `specs/archive/` and `specs/_archive/`.
+      - `specs/tiny/<slug>/...` → candidate folder `specs/tiny/<slug>`.
+      - `specs/tiny/<name>.md` (one file, no folder) → `SPEC_FILE` = that file. It is not a folder.
+      - `specs/<name>/...` → candidate folder `specs/<name>`.
+   3. Exactly one candidate folder → `FEATURE_DIR` = it.
+      `feature.json` names another folder → add the warning
+      `feature.json points to <X>, but the diff changes <Y>. Used <Y>.`
+   4. Several candidate folders → use the one that `feature.json` names, if it is in the list.
+      Otherwise `FEATURE_DIR` = none, and add the warning `several features changed: <list>`.
+   5. No candidate folder, but a `SPEC_FILE` → `FEATURE_DIR` = none. Do not use `feature.json`
+      (it names another feature). Add the warning
+      `feature.json points to <X>, but the diff changes the single spec <SPEC_FILE>. Ignored feature.json.`
+   6. No candidate folder and no `SPEC_FILE` → use `feature_directory` of `.specify/feature.json`,
+      and add the warning
+      `feature.json is not confirmed by the diff (no specs/ file changed). Check that it is the right feature.`
+   7. Still no folder → `FEATURE_DIR` = none. Continue, and print the page in chat instead of a file.
+6. Tell the user: `Premerge: <CURRENT> -> <BASE>, feature <FEATURE_DIR or SPEC_FILE or none>`.
 
 ## Step 2: Collect git facts (read-only)
 
@@ -63,6 +81,9 @@ Run these commands. Read the raw output. Do not guess.
 5. `git diff --stat <BASE>...HEAD | tail -n 1` → the size of the change.
 6. Open tasks: count the lines `- [ ]` in `FEATURE_DIR/tasks.md`, and list the first 5.
    No `tasks.md` → write `no tasks.md`.
+7. Open items in a single tiny spec: with a `SPEC_FILE`, count the lines `- [ ]` in it, and list the
+   first 5. These are **warnings**, not blockers (they are often checks that run after the deploy).
+   Write them in the page as `Spec items: <done>/<total> done, open: <N>`.
 
 ## Step 3: Checks
 
@@ -73,7 +94,10 @@ Run these commands. Read the raw output. Do not guess.
 2. No `checks` configured → write `Checks: none configured` as a **warning**. Do not stop.
 3. A key of `checks` has no command → record it as a **blocker**: `checks references a missing command: <key>`.
 4. Do not fix a failed check. Record the first 20 lines of its output.
-5. After all checks: `git status --porcelain` again → `DIRTY_AFTER`.
+5. Count the checks by result: PASS, FAIL, skipped (for example `skipped (no changed files)`).
+   **No check has PASS or FAIL** (all skipped, or none configured) → `NO_CHECK_RAN` = true.
+   Write it in the page as `Checks: none ran (<reason>)`. Never write PASS for a skipped check.
+6. After all checks: `git status --porcelain` again → `DIRTY_AFTER`.
    `DIRTY_AFTER` has lines that `DIRTY_BEFORE` has not → warning
    `checks changed N files (a formatter fixed them). Commit them.` Do not revert them.
 
@@ -113,12 +137,16 @@ Use these rules. Do not use judgment.
 - unpushed commits, or no upstream;
 - the branch is behind `BASE` (behind > 0);
 - review `warning` > 0;
-- checks changed files; no checks configured; attention not available.
+- checks changed files; no checks configured; attention not available;
+- `NO_CHECK_RAN` is true (nothing was verified by a check);
+- open items in the `SPEC_FILE`;
+- a warning from Step 1, item 5 (`feature.json` old or not confirmed).
 
 **Verdict:**
-- No blockers and attention overall risk is `High` → `READY_WITH_ATTENTION`.
-- No blockers otherwise → `READY`.
 - Blockers → `NOT_READY`.
+- No blockers, and **any** of these is true → `READY_WITH_ATTENTION` (a person must look first):
+  attention overall risk is `High`; `NO_CHECK_RAN` is true; the `SPEC_FILE` has open items.
+- No blockers and none of the above → `READY`.
 
 ## Step 7: Write the page
 
@@ -138,11 +166,12 @@ Write `<FEATURE_DIR>/premerge.md` (overwrite the old one) with this format. No `
 ## Gates
 | Gate | Result |
 |------|--------|
-| Checks | <for each check: name PASS/FAIL> |
+| Checks | <for each check: name PASS / FAIL / skipped (reason)>; or `none ran (<reason>)` |
 | Review | critical=<N> warning=<N> info=<N> — <report path> |
 | Attention | <High/Medium/Low> — <path of attention-diff.md> |
 | Conflicts with <BASE> | <none / yes: files / unknown> |
-| Tasks | <done>/<total>, open: <N> |
+| Tasks | <done>/<total>, open: <N> (tasks.md) |
+| Spec items | <done>/<total>, open: <N> (single tiny spec), or omit this row |
 | Git | ahead <N>, behind <N>, unpushed <N>, uncommitted <N> |
 
 ## Review first (from the attention report)
