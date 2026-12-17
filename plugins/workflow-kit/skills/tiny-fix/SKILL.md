@@ -3,7 +3,7 @@ name: tiny-fix
 description: >-
   Lightweight Spec Kit flow for small changes and bug fixes. Writes a short fix plan
   (spec.md) and a one-phase tasks.md in specs/tiny/{YYMMDD}-{slug}/, shows the plan,
-  then runs it with phase-runner: one phase branch, task-coder → commit script for
+  then runs it at once with phase-runner (first fixes critical remarks in the plan; asks only if some remain): one phase branch, task-coder → commit script for
   each task, one CHECKS run, one REVIEW, one squash and one merge. Use when the user
   asks for a small fix, a bug fix, a UI tweak, a config change or a small refactor
   (1–5 files, up to 8 tasks), says "tiny fix", "tinyspec", "quick fix", "small task",
@@ -38,7 +38,7 @@ tiny-fix                                   [skill] opus
 ├─ investigate            (graphify / Grep / Read; root cause for a bug)
 ├─ write spec.md + plan.md + tasks.md   (one "## Phase 1:" section)
 ├─ validate the plan files (gate)
-├─ show plan → confirm
+├─ show plan → fix critical remarks in the plan → start at once (ask only if some remain)
 ├─ commit the plan        docs(tiny): …
 └─ phase-runner "1 --tasks=… --squash-message=… --auto"
     ├─ task-git CREATE    → phase/1-{YYMMDD}-{slug}
@@ -60,7 +60,9 @@ not change. `task-work` points the Spec Kit scripts at the tiny folder with
 
 Parse `$ARGUMENTS`:
 - `--plan-only` — write the plan files, then stop. Do not commit and do not run anything.
-- `--yes` / `-y` / `--auto` — do not ask for confirmation of the plan. Gates still stop the run.
+- `--yes` / `-y` / `--auto` — do not ask for confirmation of the plan, also when it has critical
+  remarks. Gates still stop the run. Without this flag the skill starts alone when the plan has
+  no critical remarks (Step 6).
 - `--run=<path>` — run an existing tiny plan. `<path>` is the tiny folder or its `tasks.md`.
   Skip Steps 3–6. Use this to resume a stopped run, or to run a plan after `--plan-only`.
 - All other text — the **change description** (what to build or what bug to fix).
@@ -276,9 +278,25 @@ Do not add `research.md`, `data-model.md`, `contracts/` or `quickstart.md`.
    ```
 3. If `--plan-only` → **STOP** here. Print: "Plan written. Review it, then run
    `/tiny-fix --run={TINY_DIR}`." Do not commit.
-4. If `--yes` → print `Auto-confirmed (--yes) — starting.` and go to Step 7.
-5. Otherwise ask with AskUserQuestion:
-   - "Run the plan (Recommended)" → go to Step 7.
+4. Look for **critical remarks** about the plan. A critical remark is one of these:
+   - The root cause is a guess, or an important fact is not verified.
+   - The plan has an open question that changes the result.
+   - The scope was "large — user chose tiny-fix" (Step 3).
+   - The plan touches a risky area: a database schema or migration, auth, payments,
+     secrets, or deletion of data.
+   - The plan conflicts with the constitution or with a rule in `CLAUDE.md`.
+5. If there are critical remarks, **fix the plan first**. Do not ask the user yet.
+   1. Do more investigation (Step 4) to remove each guess or open question.
+   2. Change `spec.md`, `plan.md` and `tasks.md` so that the plan removes each remark.
+      Make the plan smaller or safer. Move a risky part to "Out of Scope".
+   3. Run the gate (item 1) and look for critical remarks again.
+   4. Repeat at most 2 times. In resume mode (`--run=`), do not fix the files: go to item 7.
+6. If there are **no critical remarks** (now), or `--yes` is set → print
+   `No critical remarks — starting phase-runner.` and go to Step 7.
+   Do not ask the user. Do not wait for a confirmation.
+7. If critical remarks remain after the fixes and `--yes` is not set → ask with AskUserQuestion.
+   Name the remarks in the question:
+   - "Run the plan anyway" → go to Step 7.
    - "I edit the plan first" → **STOP**. Print the resume command `/tiny-fix --run={TINY_DIR}`.
    - "Stop" → **STOP**. Leave the files. Do not commit.
 
@@ -304,7 +322,7 @@ Call the **Skill tool** with `skill: "phase-runner"` and these args:
 1 --tasks={TASKS_PATH} --squash-message="{TYPE}: {TITLE}" --auto
 ```
 
-- `--auto` is correct here: the user confirmed the plan in Step 6.
+- `--auto` is correct here: Step 6 found no critical remarks, or the user confirmed the plan.
 - Follow the phase-runner instructions in full, until its final report.
   phase-runner keeps all its own STOP points (INCOMPLETE task, failed CHECKS,
   REVIEW stop, merge conflict). Do not skip them.
