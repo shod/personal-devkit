@@ -4,6 +4,18 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.1]
+
+### Fixed
+
+- **`premerge` finds the feature folder from the branch diff.** It looks at `specs/` files
+  and `specs/tiny/<slug>/` folders in the diff first. `.specify/feature.json` is only a
+  fallback, with a warning, because it can point to an old feature.
+- **`premerge` counts open items of a tiny spec.** Open `- [ ]` items in a single
+  `specs/tiny/<name>.md` file are warnings in the report.
+- **`premerge` no longer says READY when no check ran.** If every project check was skipped
+  (no matching changed files), the verdict is READY_WITH_ATTENTION.
+
 ## [0.18.0]
 
 ### Added
