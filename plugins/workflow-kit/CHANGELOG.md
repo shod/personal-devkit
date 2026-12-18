@@ -4,6 +4,17 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.0]
+
+### Added
+
+- **`feature-flow` skill** — runs `spec-prepare`, then `phase-runner` for all open phases of
+  the new `tasks.md`, in one command. Between the stages it checks the files itself:
+  `spec.md`, `plan.md` and `tasks.md` exist, no `[NEEDS CLARIFICATION` markers, no CRITICAL
+  analyze findings, `## Phase <N>` headings exist. It checks `.claude-project.json` before the
+  preparation starts. Options: `--from=implement`, `--phases=<list>`, `--confirm`, `--clarify`.
+  Useful as one prompt for an Orca worker.
+
 ## [0.18.1]
 
 ### Fixed
