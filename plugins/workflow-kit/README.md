@@ -32,6 +32,9 @@ Framework-agnostic dev workflow skills + workflow agents.
 - **feature-flow** — a whole feature in one command: `spec-prepare`, a gate (files, markers,
   phases), then `phase-runner` for all open phases. `--from=implement` resumes the
   implementation, `--phases=<list>` limits it, `--confirm` asks once between the stages
+- **progress** (`scripts/progress.sh`) — `feature-flow` and `phase-runner` show the progress
+  in Orca (workspace comment, board status, unread dot on a stop). Without Orca it does nothing.
+  Turn it off with `progress.backend: "off"` in `.claude-project.json` or `WORKFLOW_PROGRESS=off`
 
 ## Agents (populated)
 - **task-coder** — implement one task, leave changes uncommitted (Sonnet; used by phase-runner)

@@ -61,12 +61,20 @@ Parse `$ARGUMENTS`:
    Do this check before `spec-prepare`, so the run does not stop after a long preparation.
 3. Run `git status --short`. If there are tracked changes, show them as a warning.
    Do not stop.
+4. Resolve **`PROGRESS_CMD`**. `{plugin_root}` is the `workflow-kit` plugin directory
+   (`{plugin_root}/skills/feature-flow/SKILL.md` is this file).
+   - `{plugin_root}/scripts/progress.sh` exists → `PROGRESS_CMD` =
+     `bash {plugin_root}/scripts/progress.sh`. If `.claude-project.json` has
+     `progress.backend`, add `--backend={progress.backend}`.
+   - Otherwise → `PROGRESS_CMD` is empty. Skip every progress call.
+   See Rules → "Progress reports".
 
 ### Step 3: Prepare
 
 Skip this step if `FROM` is `implement`.
 
 1. Mark `prepare` as `in_progress`.
+   Progress: `{PROGRESS_CMD} --status=in-progress --text='prepare: spec-prepare started'`.
 2. Invoke the Skill tool: `skill: "workflow-kit:spec-prepare"`,
    `args: "<DESCRIPTION> --yes"` (add `--clarify` if `CLARIFY` is true).
    `--yes` removes the pauses between the stages. The gates of `spec-prepare` still stop it.
@@ -103,6 +111,7 @@ Do the checks yourself. Do not trust a summary text only.
    Options: "Start (Recommended)", "Stop here".
    If the user selects "Stop here" — go to Step 6.
 10. Mark `prepare` as `completed`.
+    Progress: `{PROGRESS_CMD} --status=in-progress --text='prepared · {PHASE_COUNT} phases · {TASK_COUNT} tasks · implement next'`.
 
 ### Step 5: Implement
 
@@ -116,6 +125,10 @@ Do the checks yourself. Do not trust a summary text only.
    An open task that phase-runner reported as `⊘ MANUAL` is not a failure.
    Any other open task means that the phase is not done.
 5. Mark `implement` as `completed` only if every phase in `PHASES` is done.
+6. Progress:
+   - every phase in `PHASES` is done →
+     `{PROGRESS_CMD} --status=in-review --attention --text='done · {n}/{n} phases · ready for review'`;
+   - otherwise → `{PROGRESS_CMD} --attention --text='⛔ implement · {done}/{n} phases · {short reason}'`.
 
 ### Step 6: Summary
 
@@ -142,6 +155,21 @@ If this run is an Orca worker (the prompt has Task and Dispatch IDs), report
 `worker_done` once at the end, with `--outcome succeeded` only if both stages passed.
 
 ## Rules
+
+### Progress reports
+
+`PROGRESS_CMD` shows the progress in the workspace tool, for example the Orca board.
+Without a workspace tool the script does nothing. It always exits 0.
+`phase-runner` sends its own progress (phase, tasks) between the calls of this skill.
+
+- Run it with Bash, in the foreground, one call. Put each value in single quotes.
+  In a value, replace each `'` with `'\''`.
+- Never decide anything from its output or exit code. Never retry it. Never stop because of it.
+- **On every STOP** of this skill, and before every question to the user, call:
+  `{PROGRESS_CMD} --attention --text='⛔ {stage} · {short reason}'`.
+- If `PROGRESS_CMD` is empty, skip all progress calls.
+
+### General
 
 - Run `spec-prepare` before `phase-runner`. Never run `phase-runner` when a prepare gate failed.
 - Never edit `spec.md`, `plan.md` or `tasks.md` yourself. Only the stage skills write them.
