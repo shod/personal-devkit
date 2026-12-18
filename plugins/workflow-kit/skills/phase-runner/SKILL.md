@@ -43,6 +43,7 @@ is done, whether to stop, whether to merge. It does not write code.
 | `phase-runner` | skill (main session) | **opus** | plan, verify raw output, decide, mark `[x]` |
 | `task-coder` | agent | **sonnet** | implement ONE task via `task-work`; leaves changes uncommitted |
 | `task-commit.sh` | script | — | commit the task + one time line (Step 7 item 6); `commands.task_commit` can replace it |
+| `progress.sh` | script | — | show progress in the workspace tool (Orca), no-op without it (Rules → "Progress reports") |
 | `task-git` | skill | haiku | phase branch CREATE / CHECKS / MERGE |
 | `squash-commits` | skill | haiku | one commit per phase |
 | review providers | `general-purpose` agents | provider default | phase review (Step 7.5 item 1.5) |
@@ -321,6 +322,11 @@ Before starting any tasks:
      `commit.retry.env`. Without a `commit` section, `COMMIT_OPTS` is empty.
    - Save **`SCOPE_CASE`** = `commit.scope_case` (default `upper`, see `task-git` → "Commit
      message rules").
+6. **Resolve the progress command** once for the run (see Rules → "Progress reports").
+   - `{plugin_root}/scripts/progress.sh` exists → **`PROGRESS_CMD`** =
+     `bash {plugin_root}/scripts/progress.sh`. If `.claude-project.json` has
+     `progress.backend`, add `--backend={progress.backend}`.
+   - Otherwise → `PROGRESS_CMD` is empty. Skip every progress call. Do not stop.
 
 ### Step 5.55: Existing-branch check (`{N}-{FEATURE_SLUG}` is unique per feature)
 
@@ -380,6 +386,8 @@ Skill: task-git "{N} --scope=phase --phase-action=CREATE --phase-branch={PHASE_B
 Then verify: `git branch --show-current` **MUST** equal `PHASE_BRANCH`. If not → **STOP**
 and report (do not run any task off the wrong branch). From here on, `PHASE_BRANCH` — not
 the feature branch — is the integration target for every task in this phase.
+
+Progress: `{PROGRESS_CMD} --status=in-progress --text='Phase {N} ({i}/{RUN_PHASES}) · {done}/{total} tasks · started'`.
 
 ### Step 7: Run the tasks (sequential)
 
@@ -507,6 +515,7 @@ For each task:
       criterion and the manual fallback if the script cannot run.)
    c. **Do NOT merge into the feature branch and do NOT mark `[x]`** — both happen once at
       Step 7.5 after CHECKS and REVIEW.
+   d. Progress: `{PROGRESS_CMD} --text='Phase {N} ({i}/{RUN_PHASES}) · {done}/{total} tasks · {TASK_ID} done'`.
 
 8. **On any STOP in this step**, print the elapsed time since `START_TIME` with the failed
    task. Do not run the next task without user confirmation.
@@ -913,6 +922,13 @@ Then print the orchestrator-level tools report:
 - Subagent tokens: read the `subagent_tokens:` value from each agent result's `<usage>` block. Sum them all.
 - Do NOT attempt to report token counts for the phase-runner conversation itself — those are not accessible.
 
+Progress, after the final report:
+- Every phase of `$TASKS_PATH` is `[x]` (manual tasks aside) →
+  `{PROGRESS_CMD} --status=in-review --attention --text='All phases done · ready for review'`.
+- The run ended with a STOP → see Rules → "Progress reports" (`--attention`).
+- Otherwise → `{PROGRESS_CMD} --text='Phase {N} merged · {done}/{total} tasks'`.
+  Do not pass `--status`: a caller (for example `feature-flow`) sets the final status.
+
 After printing the final report, optionally send a notification. **Note:** the `curl` to `ntfy.sh` is an external-service call and is routinely **blocked by the auto-mode permission classifier** — that denial is expected and is NOT a failure of the run. Attempt it once; if it is denied, silently skip it and do not retry or treat it as an error. The report above is the real deliverable.
 ```
 Bash("curl -s -o /dev/null -d \"Phase {N} complete: {N_ok}/{N_total}\" https://ntfy.sh/claude-shodxpg-p1 2>/dev/null || true")
@@ -932,6 +948,22 @@ into `main` (or the project default branch). If not, skip it.
 
 
 ## Rules (NON-NEGOTIABLE)
+
+### Progress reports
+
+`PROGRESS_CMD` (Step 5.5 item 6) shows the run progress in the workspace tool, for example
+the Orca board. Without a workspace tool the script does nothing. It always exits 0.
+
+- Run it with Bash, in the foreground, one call. Put each value in single quotes.
+  In a value, replace each `'` with `'\''`.
+- Never decide anything from its output or exit code. Never retry it. Never stop because of it.
+- `{i}/{RUN_PHASES}` = the place of this phase in the run and the number of phases in the run.
+  `{done}/{total}` = the `[x]` tasks and all tasks of the phase, counted in `$TASKS_PATH`
+  plus the tasks committed in this run.
+- **On every STOP** of the run (INCOMPLETE task, failed CHECKS, REVIEW stop, merge conflict,
+  a question to the user), call it before you stop or ask:
+  `{PROGRESS_CMD} --attention --text='⛔ Phase {N} · {TASK_ID or stage} · {short reason}'`.
+- If `PROGRESS_CMD` is empty, skip all progress calls.
 
 ### Never trust agent prose for pass/fail
 

@@ -4,6 +4,20 @@ All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0]
+
+### Added
+
+- **Progress in the workspace tool (Orca).** New script `scripts/progress.sh`. `feature-flow`
+  and `phase-runner` call it at key points: start, each task, each phase, each stop, the end.
+  Inside an Orca workspace it sets the workspace comment (`Phase 3 (1/2) · 12/30 tasks · T021
+  done`), the board status (`in-progress`, then `in-review`) and the unread dot on a stop or a
+  question. Outside Orca, or without the `orca` CLI, it does nothing. It always exits 0 and
+  never writes files, so a run without Orca works as before.
+- Optional key `progress.backend` in `.claude-project.json`: `auto` (default), `orca`, `off`.
+  The env variable `WORKFLOW_PROGRESS` sets the same value; `WORKFLOW_PROGRESS_DEBUG=1` prints
+  the reason for each skip.
+
 ## [0.19.0]
 
 ### Added
