@@ -29,6 +29,9 @@ Framework-agnostic dev workflow skills + workflow agents.
 - spec-kit OVERLAY (yours, not upstream): **graphify-spec-context**,
   **sh-speckit-archive**, **sdd-archive**, **spec-prepare** (runs
   specify → (clarify) → plan → tasks → analyze in one command, with a gate after each stage)
+- **feature-flow** — a whole feature in one command: `spec-prepare`, a gate (files, markers,
+  phases), then `phase-runner` for all open phases. `--from=implement` resumes the
+  implementation, `--phases=<list>` limits it, `--confirm` asks once between the stages
 
 ## Agents (populated)
 - **task-coder** — implement one task, leave changes uncommitted (Sonnet; used by phase-runner)
